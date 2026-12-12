@@ -229,10 +229,11 @@ if (phase %in% c("all", "simplify")) {
 }
 
 if (phase %in% c("all", "manifest")) {
-  reports <- list.files(out, pattern = "_qa\\.csv$", full.names = TRUE)
+  reports <- list.files(out, pattern = "^(analysis_land|map_.+)_qa\\.csv$", full.names = TRUE)
   qa <- dplyr::bind_rows(lapply(reports, readr::read_csv, show_col_types = FALSE))
+  stopifnot(nrow(qa) == length(reports), !anyNA(qa$profile), !anyDuplicated(qa$profile))
   write_table(qa, "candidate_qa")
-  changes <- list.files(out, pattern = "_changes\\.csv$", full.names = TRUE)
+  changes <- candidate_path(qa$profile, "_changes.csv")
   highlighted <- dplyr::bind_rows(lapply(changes, readr::read_csv,
     col_types = readr::cols(district_code = "c", .default = readr::col_guess()))) |>
     dplyr::slice_max(abs(area_change_percent), n = 10L, with_ties = FALSE, by = profile)
