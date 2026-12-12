@@ -33,10 +33,10 @@ to `data/processed/` and analytical or diagnostic outputs to `output/`.
 Valmyndigheten material is stored under `data/raw/valmyndigheten/` using these
 categories inside each year:
 
-- `geodata/<geography>/`: election geography source files, retaining the
+- `<geography>/`: election geography source files, retaining the
   provider's original file or directory name.
-- `geodata/valdistrikt/nationwide/`: nationwide election-district sources.
-- `geodata/valdistrikt/county/`: county-specific election-district sources.
+- `valdistrikt/nationwide/`: nationwide election-district sources.
+- `valdistrikt/county/`: county-specific election-district sources.
 - `comparability/`: official or historical district-change and mapping tables.
 - `reference-tables/`: non-spatial tables that describe the geography.
 - `supplementary/`: related official material, such as polling-place data.
@@ -53,11 +53,17 @@ Provider-wide documentation that is not specific to one election year is under
 
 The primary nationwide 2026 election-district source is:
 
-`data/raw/valmyndigheten/2026/geodata/valdistrikt/nationwide/valdistrikt-riket-2026.zip`
+`data/raw/valmyndigheten/2026/valdistrikt/nationwide/valdistrikt-riket-2026.zip`
 
-The county ZIP files under the adjacent `county/` directory are secondary
-reference material. The nationwide district table is under `reference-tables/`,
-and the preliminary 2022--2026 comparison is under `comparability/`.
+The extracted GeoJSON is stored beside its source ZIP. The county ZIP files
+under the adjacent `county/` directory are secondary reference material. The
+nationwide district table is under `reference-tables/`. The preliminary and
+superseding 2022–2026 comparison releases are under `comparability/`.
+
+The compiled 2026 district GeoPackage under `data/processed/valmyndigheten/`
+is the production baseline. The geography study writes candidates and its QA
+under `output/geography-2026/`. Reusable reference-water caches belong under
+`data/processed/reference/`. [Geography profiles](../docs/geography_profiles.md)
 
 ## Legacy and uncertain files
 

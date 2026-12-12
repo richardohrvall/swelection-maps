@@ -1,0 +1,77 @@
+---
+title: "2026 election-district geography review"
+format:
+  html:
+    embed-resources: true
+execute:
+  warning: false
+---
+
+This notebook reads the saved study tables and figures. It uses no GIS
+processing. The profile methods and reproducible commands are in
+[Geography profiles](../docs/geography_profiles.md).
+
+```{r}
+#| label: setup
+#| include: false
+here::i_am("analysis/03_review_geography_2026.qmd")
+review <- here::here("output", "geography-2026")
+study <- file.path(review, "study")
+regional <- file.path(review, "regional-pilot")
+islands <- file.path(review, "island-pilot")
+table <- function(path) {
+  if (file.exists(path)) knitr::kable(readr::read_csv(path, show_col_types = FALSE))
+}
+figure <- function(name, base = study) {
+  path <- file.path(base, "previews", paste0(name, ".png"))
+  if (file.exists(path)) knitr::include_graphics(path)
+}
+```
+
+## Analytical diagnostics
+
+```{r}
+table(file.path(review, "analysis", "analysis_diagnostics_summary.csv"))
+figure("analytical_anomalies")
+```
+
+## Reference-water thresholds
+
+```{r}
+figure("detailed_water")
+figure("regional_water")
+figure("national_water")
+```
+
+## Coastal land components
+
+```{r}
+table(file.path(islands, "small_island_summary.csv"))
+figure("coastal_islands", islands)
+```
+
+## Shared-arc simplification
+
+```{r}
+figure("regional_simplification", regional)
+figure("national_simplification")
+```
+
+## Candidate QA
+
+```{r}
+qa_path <- file.path(study, "candidate_qa.csv")
+if (file.exists(qa_path)) {
+  readr::read_csv(qa_path, show_col_types = FALSE) |>
+    dplyr::select(profile, rows, identical_attributes, invalid, empty, vertices,
+                  dplyr::any_of("topology_districts"), gate) |>
+    knitr::kable()
+}
+```
+
+## Storage and performance
+
+```{r}
+table(file.path(study, "benchmarks", "profile_benchmarks.csv"))
+table(file.path(study, "benchmarks", "format_comparison.csv"))
+```

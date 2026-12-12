@@ -12,3 +12,4 @@ geographic matches as distinct sources. An official classification of
 - [Open questions and resolved exceptions](docs/open_questions.md)
 - [Historical source inventory](docs/historical_sources.md)
 - [Official district comparability data and R examples](data/comparability.md)
+- [2026 geography profiles, diagnostics and study workflow](docs/geography_profiles.md)
