@@ -1,0 +1,948 @@
+---
+title: "Inventory of election geodata"
+format: html
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(sf)
+library(here)
+```
+
+## 2026 election districts
+
+```{r}
+district_file <- here(
+  "data", "raw", "valmyndigheten", "2026",
+  "valdistrikt", "nationwide",
+  "valdistrikt-riket-2026.geojson"
+)
+
+
+districts_2026 <- st_read(district_file, quiet = TRUE)
+```
+
+### Basic structure
+
+```{r}
+districts_2026
+```
+
+```{r}
+glimpse(districts_2026)
+```
+
+```{r}
+st_crs(districts_2026)
+```
+
+```{r}
+st_geometry_type(districts_2026) |>
+  table()
+```
+
+### Geometry validity
+
+```{r}
+valid_geometry <- st_is_valid(districts_2026)
+
+tibble(
+  valid = valid_geometry
+) |>
+  count(valid)
+```
+
+### Attribute names
+
+```{r}
+names(districts_2026)
+```
+
+## Checks
+
+
+```{r}
+invalid_2026 <- districts_2026 |>
+  mutate(
+    valid = st_is_valid(geometry),
+    validity_reason = st_is_valid(geometry, reason = TRUE)
+  ) |>
+  filter(!valid) |>
+  select(
+    Valdistriktskod,
+    Valdistriktsnamn,
+    Kommunkod,
+    Kommun,
+    Länskod,
+    Län,
+    validity_reason
+  )
+
+invalid_2026
+
+districts_2026 |>
+  st_drop_geometry() |>
+  count(Valdistriktskod) |>
+  filter(n > 1)
+
+districts_2026 |>
+  st_drop_geometry() |>
+  summarise(
+    counties = n_distinct(Länskod),
+    municipalities = n_distinct(Kommunkod),
+    parliamentary_constituencies = n_distinct(Riksdagsvalkretskod),
+    municipal_constituencies = n_distinct(Kommunvalkretskod),
+    regional_constituencies = n_distinct(Regionvalkretskod)
+  )
+
+districts_2026 |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  st_drop_geometry() |>
+  arrange(desc(area_km2)) |>
+  select(
+    Valdistriktskod,
+    Valdistriktsnamn,
+    Kommun,
+    Län,
+    area_km2
+  ) |>
+  slice_head(n = 20)
+```
+
+## Comparison with Lantmäteriet administrative boundaries
+
+```{r}
+municipality_file <- here(
+  "data", "raw", "lantmateriet",
+  "kommun-lan-rike_aktuell",
+  "kommun-lan-rike_aktuell.gpkg"
+)
+
+st_layers(municipality_file)
+
+municipalities <- st_read(
+  municipality_file,
+  layer = "kommun",
+  quiet = TRUE
+)
+
+glimpse(municipalities)
+names(municipalities)
+
+
+```
+
+```{r}
+st_geometry_type(municipalities) |>
+  table()
+
+sum(!st_is_valid(municipalities))
+
+municipalities |>
+  st_drop_geometry() |>
+  select(where(is.character)) |>
+  glimpse()
+
+
+setdiff(
+  unique(districts_2026$Kommunkod),
+  municipalities$kommunkod
+)
+
+setdiff(
+  municipalities$kommunkod,
+  unique(districts_2026$Kommunkod)
+)
+```
+
+```{r}
+districts_2026_work <- districts_2026 |>
+  mutate(geometry = st_make_valid(geometry))
+
+district_municipalities <- districts_2026_work |>
+  group_by(Kommunkod, Kommun) |>
+  summarise(.groups = "drop")
+
+nrow(district_municipalities)
+
+st_geometry_type(district_municipalities) |>
+  table()
+
+```
+
+
+
+```{r}
+stopifnot(
+  st_crs(district_municipalities) == st_crs(municipalities)
+)
+
+compare_municipality <- function(code) {
+
+  district <- district_municipalities |>
+    filter(Kommunkod == code)
+
+  reference <- municipalities |>
+    filter(kommunkod == code)
+
+  gap <- st_difference(
+    st_geometry(reference),
+    st_geometry(district)
+  )
+
+  excess <- st_difference(
+    st_geometry(district),
+    st_geometry(reference)
+  )
+
+  reference_area_m2 <- as.numeric(st_area(reference))
+
+  tibble(
+    Kommunkod = code,
+    Kommun = district$Kommun,
+    reference_area_km2 = reference_area_m2 / 1e6,
+    gap_km2 = sum(as.numeric(st_area(gap))) / 1e6,
+    excess_km2 = sum(as.numeric(st_area(excess))) / 1e6
+  ) |>
+    mutate(
+      gap_pct = 100 * gap_km2 / reference_area_km2,
+      excess_pct = 100 * excess_km2 / reference_area_km2
+    )
+}
+
+municipality_comparison <- district_municipalities$Kommunkod |>
+  map_dfr(compare_municipality)
+
+
+municipality_comparison |>
+  mutate(total_difference_pct = gap_pct + excess_pct) |>
+  arrange(desc(total_difference_pct)) |>
+  slice_head(n = 30)
+
+municipality_comparison |>
+  mutate(total_difference_km2 = gap_km2 + excess_km2) |>
+  arrange(desc(total_difference_km2)) |>
+  slice_head(n = 30)
+
+
+district_area_sum <- districts_2026_work |>
+  mutate(area_m2 = as.numeric(st_area(geometry))) |>
+  st_drop_geometry() |>
+  summarise(
+    district_area_m2 = sum(area_m2),
+    .by = c(Kommunkod, Kommun)
+  )
+
+municipality_union_area <- district_municipalities |>
+  mutate(union_area_m2 = as.numeric(st_area(geometry))) |>
+  st_drop_geometry() |>
+  select(Kommunkod, union_area_m2)
+
+municipality_overlaps <- district_area_sum |>
+  left_join(
+    municipality_union_area,
+    by = "Kommunkod"
+  ) |>
+  mutate(
+    overlap_m2 = district_area_m2 - union_area_m2,
+    overlap_ha = overlap_m2 / 1e4
+  ) |>
+  arrange(desc(overlap_m2))
+
+municipality_overlaps |>
+  slice_head(n = 30)
+```
+
+
+```{r}
+problem_municipalities <- municipality_overlaps |>
+  filter(overlap_m2 > 100) |>
+  pull(Kommunkod)
+
+problem_municipalities
+
+find_district_overlaps <- function(code) {
+
+  x <- districts_2026_work |>
+    filter(Kommunkod == code) |>
+    select(Valdistriktskod, Valdistriktsnamn)
+
+  neighbours <- st_intersects(x)
+
+  pairs <- tibble(
+    i = rep(seq_along(neighbours), lengths(neighbours)),
+    j = unlist(neighbours)
+  ) |>
+    filter(i < j)
+
+  if (nrow(pairs) == 0) {
+    return(tibble())
+  }
+
+  map2_dfr(
+    pairs$i,
+    pairs$j,
+    \(i, j) {
+
+      overlap <- st_intersection(
+        st_geometry(x[i, ]),
+        st_geometry(x[j, ])
+      )
+
+      tibble(
+        Kommunkod = code,
+        district_1 = x$Valdistriktskod[i],
+        name_1 = x$Valdistriktsnamn[i],
+        district_2 = x$Valdistriktskod[j],
+        name_2 = x$Valdistriktsnamn[j],
+        overlap_m2 = sum(as.numeric(st_area(overlap)))
+      )
+    }
+  ) |>
+    filter(overlap_m2 > 0) |>
+    arrange(desc(overlap_m2))
+}
+
+district_overlaps <- problem_municipalities |>
+  map_dfr(find_district_overlaps)
+
+district_overlaps
+
+
+district_overlaps |>
+  filter(overlap_m2 > 100) |>
+  arrange(desc(overlap_m2))
+
+baseline_overlaps <- district_overlaps |>
+  filter(overlap_m2 > 100) |>
+  arrange(desc(overlap_m2))
+
+baseline_overlap_summary <- baseline_overlaps |>
+  summarise(
+    n_pairs = n(),
+    pairwise_overlap_m2 = sum(overlap_m2),
+    .by = Kommunkod
+  ) |>
+  arrange(desc(pairwise_overlap_m2))
+```
+
+
+```{r}
+mark_file <- here(
+  "data", "raw", "lantmateriet", "topografi50",
+  "mark_sverige",
+  "mark_sverige.gpkg"
+)
+
+library(DBI)
+library(RSQLite)
+
+con <- dbConnect(
+  SQLite(),
+  mark_file,
+  flags = RSQLite::SQLITE_RO
+)
+
+dbListTables(con)
+
+mark_fields <- dbGetQuery(
+  con,
+  "PRAGMA table_info(mark)"
+)
+
+mark_fields
+
+geometry_info <- dbGetQuery(
+  con,
+  "
+  SELECT table_name, column_name, geometry_type_name, srs_id
+  FROM gpkg_geometry_columns
+  WHERE table_name = 'mark'
+  "
+)
+
+geometry_info
+
+geometry_column <- geometry_info$column_name
+
+attribute_columns <- setdiff(
+  mark_fields$name,
+  geometry_column
+)
+
+sql <- paste0(
+  "SELECT ",
+  paste(dbQuoteIdentifier(con, attribute_columns), collapse = ", "),
+  " FROM mark LIMIT 20"
+)
+
+mark_sample <- dbGetQuery(con, sql)
+dbDisconnect(con)
+
+glimpse(mark_sample)
+```
+
+
+
+```{r}
+mark_types <- dbGetQuery(
+  con,
+  "
+  SELECT
+    objekttypnr,
+    objekttyp,
+    COUNT(*) AS n,
+    SUM(CASE WHEN vattenytaid IS NOT NULL THEN 1 ELSE 0 END) AS n_vattenytaid
+  FROM mark
+  GROUP BY objekttypnr, objekttyp
+  ORDER BY n DESC
+  "
+)
+
+mark_types
+```
+
+
+```{r}
+faro <- districts_2026_work |>
+  filter(Valdistriktskod == "09800401")
+
+bbox <- st_bbox(faro)
+bbox
+
+water_faro <- st_read(
+  mark_file,
+  query = glue::glue("
+    SELECT
+      m.fid,
+      m.geom,
+      m.objekttypnr,
+      m.objekttyp,
+      m.vattenytaid
+    FROM mark AS m
+    JOIN rtree_mark_geom AS r
+      ON m.fid = r.id
+    WHERE m.objekttypnr IN (2631, 2632, 2633)
+      AND r.maxx >= {bbox['xmin']}
+      AND r.minx <= {bbox['xmax']}
+      AND r.maxy >= {bbox['ymin']}
+      AND r.miny <= {bbox['ymax']}
+  "),
+  quiet = TRUE
+)
+
+water_faro |>
+  count(objekttyp)
+
+```
+
+
+
+```{r}
+sea_faro <- water_faro |>
+  filter(objekttyp == "Hav") |>
+  summarise()
+
+faro_clipped <- faro |>
+  mutate(
+    geometry = st_difference(
+      geometry,
+      st_geometry(sea_faro)
+    )
+  ) |>
+  st_make_valid()
+
+st_is_valid(faro_clipped)
+
+st_geometry_type(faro_clipped)
+
+c(
+  original_km2 = as.numeric(st_area(faro)) / 1e6,
+  clipped_km2 = as.numeric(st_area(faro_clipped)) / 1e6
+)
+
+
+ggplot() +
+  geom_sf(data = faro, fill = NA, linewidth = 0.4) +
+  geom_sf(data = faro_clipped, alpha = 0.5) +
+  theme_void()
+
+
+
+faro_parts <- st_sf(
+  geometry = st_cast(
+    st_geometry(faro_clipped),
+    "POLYGON"
+  )
+) |>
+  mutate(
+    area_km2 = as.numeric(st_area(geometry)) / 1e6
+  ) |>
+  arrange(desc(area_km2))
+
+faro_parts
+```
+
+
+
+
+
+```{r}
+watercourse_faro <- water_faro |>
+  filter(objekttyp %in% c("Hav", "Vattendragsyta")) |>
+  summarise()
+
+faro_clipped_watercourse <- faro |>
+  mutate(
+    geometry = st_difference(
+      geometry,
+      st_geometry(watercourse_faro)
+    )
+  ) |>
+  st_make_valid()
+```
+
+```{r}
+c(
+  coast_only_km2 = as.numeric(st_area(faro_clipped)) / 1e6,
+  coast_watercourse_km2 = as.numeric(st_area(faro_clipped_watercourse)) / 1e6
+)
+
+st_is_valid(faro_clipped_watercourse)
+st_geometry_type(faro_clipped_watercourse)
+```
+
+```{r}
+lake_ids_faro <- water_faro |>
+  filter(objekttyp == "Sjö") |>
+  st_drop_geometry() |>
+  distinct(vattenytaid) |>
+  pull(vattenytaid)
+
+length(lake_ids_faro)
+
+```
+
+```{r}
+lake_ids_sql <- paste(
+  dbQuoteString(con, lake_ids_faro),
+  collapse = ", "
+)
+
+lakes_faro_full <- st_read(
+  mark_file,
+  query = paste0(
+    "
+    SELECT
+      fid,
+      geom,
+      objekttyp,
+      vattenytaid
+    FROM mark
+    WHERE objekttyp = 'Sjö'
+      AND vattenytaid IN (", lake_ids_sql, ")
+    "
+  ),
+  quiet = TRUE
+)
+
+lakes_faro <- lakes_faro_full |>
+  group_by(vattenytaid) |>
+  summarise(.groups = "drop")
+
+lakes_faro$area_km2 <- as.numeric(st_area(lakes_faro)) / 1e6
+
+lakes_faro <- lakes_faro |>
+  arrange(desc(area_km2))
+
+lakes_faro |>
+  st_drop_geometry() |>
+  select(vattenytaid, area_km2) |>
+  slice_head(n = 20)
+
+summary(lakes_faro$area_km2)
+
+quantile(
+  lakes_faro$area_km2,
+  probs = c(.5, .75, .9, .95, .99)
+)
+
+tibble(
+  threshold_km2 = c(0, 0.01, 0.05, 0.1, 0.5, 1, 2, 5)
+) |>
+  mutate(
+    n_lakes = map_int(
+      threshold_km2,
+      \(x) sum(lakes_faro$area_km2 >= x)
+    )
+  )
+```
+
+```{r}
+clip_test <- function(district, water, lakes, lake_min_km2) {
+
+  base_water <- water |>
+    filter(objekttyp %in% c("Hav", "Vattendragsyta"))
+
+  selected_lakes <- lakes |>
+    filter(area_km2 >= lake_min_km2)
+
+  water_mask <- st_union(
+    c(
+      st_geometry(base_water),
+      st_geometry(selected_lakes)
+    )
+  )
+
+  clipped <- district
+
+  st_geometry(clipped) <- st_difference(
+    st_geometry(district),
+    water_mask
+  )
+
+  st_make_valid(clipped)
+}
+
+faro_municipal <- clip_test(
+  faro,
+  water_faro,
+  lakes_faro,
+  lake_min_km2 = 0.05
+)
+
+faro_regional <- clip_test(
+  faro,
+  water_faro,
+  lakes_faro,
+  lake_min_km2 = 0.5
+)
+
+faro_national <- clip_test(
+  faro,
+  water_faro,
+  lakes_faro,
+  lake_min_km2 = 2
+)
+
+faro_profiles <- bind_rows(
+  municipal = faro_municipal,
+  regional = faro_regional,
+  national = faro_national,
+  .id = "profile"
+)
+
+ggplot(faro_profiles) +
+  geom_sf() +
+  facet_wrap(~profile) +
+  theme_void()
+
+faro_profiles <- bind_rows(
+  municipal = faro_municipal,
+  regional = faro_regional,
+  national = faro_national,
+  .id = "profile"
+) |>
+  mutate(
+    profile = factor(
+      profile,
+      levels = c("national", "regional", "municipal")
+    )
+  )
+
+ggplot(faro_profiles) +
+  geom_sf() +
+  facet_wrap(vars(profile)) +
+  theme_void()
+```
+
+```{r}
+filter_small_parts <- function(x, min_area_km2) {
+
+  parts <- st_cast(
+    st_geometry(x),
+    "POLYGON"
+  )
+
+  parts <- parts[
+    as.numeric(st_area(parts)) / 1e6 >= min_area_km2
+  ]
+
+  out <- x[1, , drop = FALSE]
+
+  st_geometry(out) <- st_union(parts)
+
+  out
+}
+
+national_05 <- filter_small_parts(faro_national, 0.5)
+national_1 <- filter_small_parts(faro_national, 1)
+national_2 <- filter_small_parts(faro_national, 2)
+
+national_tests <- bind_rows(
+  `0.5 km²` = national_05,
+  `1 km²` = national_1,
+  `2 km²` = national_2,
+  .id = "min_island_area"
+) |>
+  mutate(
+    min_island_area = factor(
+      min_island_area,
+      levels = c("0.5 km²", "1 km²", "2 km²")
+    )
+  )
+
+ggplot(national_tests) +
+  geom_sf() +
+  facet_wrap(vars(min_island_area)) +
+  theme_void()
+
+
+ggplot() +
+  geom_sf(data = faro_clipped, fill = NA) +
+  geom_sf(data = faro_national, alpha = 0.4) +
+  theme_void()
+
+national_lakes <- lakes_faro |>
+  filter(area_km2 >= 2)
+
+ggplot() +
+  geom_sf(data = faro_national) +
+  geom_sf(data = national_lakes, fill = NA, linewidth = 0.7) +
+  theme_void()
+
+st_sym_difference(
+  st_geometry(faro_clipped),
+  st_geometry(faro_national)
+) |>
+  st_area() |>
+  as.numeric()
+
+lake_ids_faro <- water_faro |>
+  filter(objekttyp == "Sjö") |>
+  st_filter(faro_clipped, .predicate = st_intersects) |>
+  st_drop_geometry() |>
+  distinct(vattenytaid) |>
+  pull(vattenytaid)
+
+length(lake_ids_faro)
+```
+
+
+```{r}
+motala <- districts_2026_work |>
+  filter(Kommunkod == "0583")
+
+motala_union <- motala |>
+  summarise()
+
+bbox_motala <- st_bbox(motala_union)
+
+water_motala <- st_read(
+  mark_file,
+  query = glue::glue("
+    SELECT
+      m.fid,
+      m.geom,
+      m.objekttypnr,
+      m.objekttyp,
+      m.vattenytaid
+    FROM mark AS m
+    JOIN rtree_mark_geom AS r
+      ON m.fid = r.id
+    WHERE m.objekttypnr IN (2631, 2632, 2633)
+      AND r.maxx >= {bbox_motala['xmin']}
+      AND r.minx <= {bbox_motala['xmax']}
+      AND r.maxy >= {bbox_motala['ymin']}
+      AND r.miny <= {bbox_motala['ymax']}
+  "),
+  quiet = TRUE
+)
+
+lake_ids_motala <- water_motala |>
+  filter(objekttyp == "Sjö") |>
+  st_filter(motala_union, .predicate = st_intersects) |>
+  st_drop_geometry() |>
+  distinct(vattenytaid) |>
+  pull(vattenytaid)
+
+length(lake_ids_motala)
+```
+
+
+
+```{r}
+lake_ids_sql <- paste(
+  dbQuoteString(con, lake_ids_motala),
+  collapse = ", "
+)
+
+lakes_motala_full <- st_read(
+  mark_file,
+  query = paste0(
+    "
+    SELECT
+      fid,
+      geom,
+      objekttyp,
+      vattenytaid
+    FROM mark
+    WHERE objekttyp = 'Sjö'
+      AND vattenytaid IN (", lake_ids_sql, ")
+    "
+  ),
+  quiet = TRUE
+)
+
+lakes_motala <- lakes_motala_full |>
+  group_by(vattenytaid) |>
+  summarise(.groups = "drop")
+
+lakes_motala$area_km2 <- as.numeric(st_area(lakes_motala)) / 1e6
+
+lakes_motala <- lakes_motala |>
+  arrange(desc(area_km2))
+
+```
+
+```{r}
+summary(lakes_motala$area_km2)
+
+quantile(
+  lakes_motala$area_km2,
+  probs = c(.5, .75, .9, .95, .99)
+)
+
+tibble(
+  threshold_km2 = c(0, 0.01, 0.05, 0.1, 0.5, 1, 2, 5)
+) |>
+  mutate(
+    n_lakes = map_int(
+      threshold_km2,
+      \(x) sum(lakes_motala$area_km2 >= x)
+    )
+  )
+```
+
+
+```{r}
+base_water_motala <- water_motala |>
+  filter(objekttyp %in% c("Hav", "Vattendragsyta")) |>
+  st_filter(motala_union, .predicate = st_intersects)
+
+clip_motala <- function(lake_min_km2) {
+
+  selected_lakes <- lakes_motala |>
+    filter(area_km2 >= lake_min_km2) |>
+    st_filter(motala_union, .predicate = st_intersects)
+
+  water_mask <- st_union(
+    c(
+      st_geometry(base_water_motala),
+      st_geometry(selected_lakes)
+    )
+  )
+
+  out <- motala
+
+  st_geometry(out) <- st_difference(
+    st_geometry(out),
+    water_mask
+  )
+
+  out
+}
+
+motala_municipal <- clip_motala(0.05)
+motala_regional <- clip_motala(0.5)
+motala_national <- clip_motala(2)
+
+c(
+  municipal = sum(!st_is_valid(motala_municipal)),
+  regional = sum(!st_is_valid(motala_regional)),
+  national = sum(!st_is_valid(motala_national))
+)
+
+motala_profiles <- bind_rows(
+  national = motala_national,
+  regional = motala_regional,
+  municipal = motala_municipal,
+  .id = "profile"
+) |>
+  mutate(
+    profile = factor(
+      profile,
+      levels = c("national", "regional", "municipal")
+    )
+  )
+
+ggplot(motala_profiles) +
+  geom_sf(linewidth = 0.2) +
+  facet_wrap(vars(profile)) +
+  theme_void()
+
+```
+
+
+```{r}
+clip_motala_lakes_only <- function(lake_min_km2) {
+
+  selected_lakes <- lakes_motala |>
+    filter(area_km2 >= lake_min_km2) |>
+    st_filter(motala_union, .predicate = st_intersects)
+
+  water_mask <- st_union(st_geometry(selected_lakes))
+
+  out <- motala
+
+  st_geometry(out) <- st_difference(
+    st_geometry(out),
+    water_mask
+  )
+
+  out
+}
+
+motala_national_lakes_only <- clip_motala_lakes_only(2)
+
+ggplot() +
+  geom_sf(data = motala_national_lakes_only) +
+  theme_void()
+```
+
+
+```{r}
+motala_municipal_lakes_only <- clip_motala_lakes_only(0.05)
+motala_regional_lakes_only <- clip_motala_lakes_only(0.5)
+motala_national_lakes_only <- clip_motala_lakes_only(2)
+
+motala_lakes_only_profiles <- bind_rows(
+  national = motala_national_lakes_only,
+  regional = motala_regional_lakes_only,
+  municipal = motala_municipal_lakes_only,
+  .id = "profile"
+) |>
+  mutate(
+    profile = factor(
+      profile,
+      levels = c("national", "regional", "municipal")
+    )
+  )
+
+ggplot(motala_lakes_only_profiles) +
+  geom_sf(linewidth = 0.2) +
+  facet_wrap(vars(profile)) +
+  theme_void()
+
+
+c(
+  national = sum(!st_is_valid(motala_national_lakes_only)),
+  regional = sum(!st_is_valid(motala_regional_lakes_only)),
+  municipal = sum(!st_is_valid(motala_municipal_lakes_only))
+)
+
+```
