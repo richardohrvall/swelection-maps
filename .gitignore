@@ -36,11 +36,19 @@ vignettes/*.pdf
 *.utf8.md
 *.knit.md
 
-# R Environment Variables
+# Local environment files
 .Renviron
+.env
+.env.*
+!.env.example
 
-# pkgdown site
+# Generated documentation
 docs/
+!/docs/
+/docs/*
+!/docs/open_questions.md
+!/docs/historical_sources.md
+!/docs/roadmap.md
 
 # translation temp files
 po/*~
