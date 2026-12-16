@@ -1,5 +1,14 @@
 # 2026 election-district geography review
 
+The [production review specification](production_electoral_geography.md)
+defines the complete national candidate, the release files, the uncertainty
+ledger and the acceptance checks. The later sections on this page preserve
+the earlier development evidence and test settings.
+
+The [analytical topology review](../analysis/04_review_topology_2026.qmd)
+evaluates separate repair candidates, their coverage effects, and rules
+for deciding when source evidence is sufficient to alter a boundary.
+
 The review uses the nationwide Valmyndigheten 2026 GeoJSON as the official
 geometry and the existing 2026 GeoPackage as the production baseline. All
 experiments use SWEREF 99 TM (EPSG:3006). A district code identifies an electoral
@@ -11,15 +20,17 @@ establish polygon identity across elections. [Valmyndigheten 2026 raw data](http
 | Profile | Purpose and proposed rules |
 |---|---|
 | `source` | Read the official geometry without repairs, preserving all properties and full extent. Reproject only when required. Recreate this import from the original release. |
-| `analysis` | Full extent, including water. Apply selective validity repair to invalid features, then check feature validity, IDs, attributes and topology. Preserve islands and original detail. |
+| `analysis` | Complete, exclusive analytical partition of the intended electoral domain, including electoral water territory. Use source-preserving reconstruction, retain full detail and record inferred ownership. |
 | `analysis_land` | Subtract all mapped surface water in the selected Topografi 50 vintage. Keep every remaining land component and retain full analytical resolution. |
-| `map_detailed` | Municipality and local maps. Review the current sea mask and 0.05 km² complete-lake threshold. |
-| `map_regional` | County and other intermediate-scale maps. Compare sea plus lakes at 1, 5 and 10 km². |
-| `map_national` | Country maps. Compare sea plus lakes at 100, 250 and 500 km² and sea plus four named lakes. Evaluate shared-arc simplification and removal of complete sea-adjacent land components separately. |
+| `map_detailed` | Municipality and local maps. Subtract sea and complete lakes of at least 0.05 km². |
+| `map_regional` | County and other intermediate-scale maps. Subtract sea and complete lakes of at least 5 km². |
+| `map_national` | Country maps. Subtract sea and complete lakes of at least 250 km². Compare against sea and Vänern, Vättern, Mälaren and Hjälmaren. |
 
 All stored district profiles require the same 6,312 unique district codes and
 identical non-spatial records. Narrow mapped waterway polygons are excluded
-from the map masks. The cartographic parameters remain review candidates.
+from the map masks. Keep small islands in all profiles. Analytical profiles
+retain full resolution. Regional or national generalisation requires separate
+validation of topology, components, displacement and visual legibility.
 
 ## Analytical diagnostics and proposed repair policy
 
@@ -127,8 +138,9 @@ with a bounding-box diagonal of at least 2 km and area divided by that
 diagonal below 5 m. The two longest span 37.2 and 33.8 km, in districts
 `24800991` and `01880201`. This is a geometric screening rule. Check
 these remnants against reference-water extent and the original electoral
-boundaries before deciding on cartographic treatment. The screen does
-not classify water or prescribe deletion.
+boundaries before deciding on cartographic treatment. The subsequent
+nationwide comparison identifies their origin and defines a separate
+mask supplement. [2026 cartographic review candidates](#2026-cartographic-review-candidates)
 
 ## Coastal components and simplification
 
@@ -267,12 +279,12 @@ after alignment by district code. Its single read took 1.02 s. Keep
 GeoPackage as the initial working and distribution format and repeat
 controlled read benchmarks if considering an alternative.
 
-## Parameters for review
+## Parameters in the earlier production review
 
 | Profile | Recommended review setting |
 |---|---|
 | `source` | Re-import the nationwide official geometry without repairs and retain its archived source. |
-| `analysis` | Retain full extent and use the six selectively repaired geometries as the baseline. Hold any reassignment of overlaps or voids for source-based adjudication. |
+| `analysis` | Review the full-extent 2026 source-grid reconstruction as the production candidate. Keep the six selectively repaired geometries as the source baseline for QA. Preserve the face ledger, explicitly unassigned network faces and independent source-domain residuals. |
 | `analysis_land` | Use the 2026 mask of mapped sea, lakes, watercourses and constructed surface water with no size threshold. Review residual offshore traces and check representative land areas against a higher-resolution reference or SCB. |
 | `map_detailed` | Keep the 0.05 km² starting threshold and full land-component and boundary detail. |
 | `map_regional` | Review 5 km². It retains the visibly important lakes in the two-county previews and reduces the layer from 127.5 to 101.3 MB. Keep all land components and leave shared edges at full resolution. |
@@ -309,3 +321,84 @@ to the diagnostics, clipping and topology functions. Keep the official import
 and analytical repair log as evidence. Share the water cache across elections
 using an explicit vintage. Official comparability remains a separate source
 for historical validation and subsequent crosswalk work.
+
+## Nationwide analytical reconstruction
+
+The nationwide 2026 study defines the full analytical domain as the
+electoral footprint plus documented dry enclosed voids. It uses a common
+noded graph, preserves single-claim interiors, and records the evidence
+for every disputed assignment. Local uncertainty remains available for
+point joins and overlay sensitivity analysis. The conservative profile
+can be derived from its recorded faces. [Nationwide study](../analysis/10_national_electoral_coverage_2026.qmd)
+
+The final review retains the source-grid candidate after repeat QGIS and
+territorial QA. Its 216 unassigned faces lack sufficient support under
+the micro-assignment screen. Treat independent source-domain residuals
+as a separate layer. The two principal dry gaps have historical
+geographic evidence and need local review.
+
+The limited 2022 pilot uses the official county archive and the same
+binary grid. Build neighbouring pilot municipalities on one network.
+Process each election independently before comparing unmasked geography
+and geometry clipped with the common water mask. Keep observed area
+intersections separate from official result comparability and verified
+historical continuity. [Final review and pilot](../analysis/11_final_review_and_longitudinal_pilot.qmd)
+
+## 2026 cartographic review candidates
+
+This section records the visual review and its clipping exceptions.
+The [production specification](production_electoral_geography.md) gives
+the effective profile names and the completed lake and marine-mask rules.
+
+The cartographic trial starts from the reviewed national coverage and the
+Topografi 50 water cache dated 2026-09-08. The separate analytical profiles
+are checked against their release checksums. The proposed lake and island
+thresholds in km² are 0.5 and 0.01 for `map_detailed`, 10 and 0.1 for
+`map_regional`, and 250 and 1 for `map_national`. The national four-lake
+variant remains available for comparison with the eight complete lake
+objects at 250 km². Each lake's whole area is grouped by `vattenytaid`.
+
+An offshore screen found 39 detached electoral polygon fragments with a
+bounding-box diagonal of at least 2 km and area divided by that diagonal
+below 5 m. All are along the national marine limit. Between 99.91% and
+100% of each fragment is Topografi 50 class 2648, `Ej karterat område`, and
+there is no mapped class 2612 sea-to-land shoreline along those edges. The
+marine mask clips class 2631, `Hav`. A small alignment difference at the
+outer mapped sea edge leaves a sliver of electoral coverage on the
+unmapped margin. The class 2611 unmapped-area limit, original electoral
+boundaries and Lantmäteriet municipality, county and national boundaries
+provide the supporting evidence. The national layer corrects these cases
+with an explicit marine-mask supplement, applied before island selection.
+Only a complete component that agrees with the reviewed footprint is
+eligible. Keep every unmatched shape for review.
+[Lantmäteriet terrain and shoreline classes](https://geotorget.lantmateriet.se/dokumentation/GEODOK/76/latest/informationsinnehall/tema-mark.html)
+
+The island filter joins all district polygons before calculating connected
+component areas, including components shared across municipalities. Point
+contacts alone leave distinct polygon components. Sizes
+refer to the painted land after removing displayed sea and lakes. Inland
+water beneath the scale's lake threshold remains part of that footprint.
+Preserve components near the full electoral extent boundary, components
+crossing municipal bounds, named island and administrative enclave anchors,
+unresolved offshore shapes, and the last component of each district. The
+rule records omitted footprints and affected district parts. Anchors are
+representative checks and the frontier protection covers territory adjacent
+to the official extent. Isolated small islands may remain useful in local
+maps even when omitted from a broader map.
+
+Threshold-only clipping initially produced exact shared-edge flags on 34
+detailed and 11 regional features. The trials carry explicit exceptions for
+17 detailed and five regional `vattenytaid` objects. These complete objects
+remain filled pending a joint clipping review. Both lists include Bolmen
+(173.85 km²) and the joined Foxen–Stora Le water object (112.97 km²).
+Review those visible omissions before selecting the municipal or county
+profile for publication.
+
+The shoreline experiment simplifies complete unshared island rings in
+Värmdö with 5, 20 and 60 m tolerances. It checks contacts, validity, named
+anchors and sampled Hausdorff displacement. Cross-district and mainland
+edges stay fixed. The review candidates keep their original shore
+resolution after masking and omission. A future generalisation trial
+should also evaluate maximal exposed arcs on the mainland, with junctions
+locked and a common declared reference vintage across elections.
+[Reproducible cartographic review](../analysis/13_cartographic_review_2026.qmd)

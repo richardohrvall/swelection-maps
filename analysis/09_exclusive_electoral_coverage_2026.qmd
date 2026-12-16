@@ -1,0 +1,265 @@
+---
+title: "Exclusive district coverage in the 2026 pilot municipalities"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+#| include: false
+library(dplyr)
+library(sf)
+here::i_am("analysis/09_exclusive_electoral_coverage_2026.qmd")
+out <- here::here(Sys.getenv("SWELECTION_EXCLUSIVE_REVIEW", "output/exclusive-coverage-2026"))
+get <- function(n) readr::read_csv(file.path(out, paste0(n, ".csv")), show_col_types = FALSE)
+geo <- function(n) st_read(file.path(out, "exclusive_pilot.gpkg"), n, quiet = TRUE)
+show <- function(x, digits = 5) knitr::kable(x, digits = digits, format.args = list(big.mark = ","))
+fmt <- function(x, digits = 0) format(round(x, digits), big.mark = ",", scientific = FALSE)
+qa <- get("pilot_qa")
+change <- get("district_changes")
+uncertainty <- geo("assignment_uncertainty")
+decisions <- st_drop_geometry(uncertainty) |> filter(original_claims != 1L)
+```
+
+## What this pilot tests
+
+The existing production and conservative pilot geometries were compared
+with a new exclusive face assignment for the same 156 districts in
+Karlstad, Eskilstuna, Heby–Sala and Oskarshamn. Every variant was measured
+on the same newly defined domain. The criteria for completing a polygon
+partition and the evidence for assigning its pieces to particular
+districts are evaluated separately.
+
+On the earlier pilot's own network, changing the numerical workflow
+could not eliminate the 467 multiply assigned faces that the assignment
+rules explicitly kept. These represented 76,663 m². Another 530
+unassigned faces with a point inside the earlier evaluation domain
+represented 104,544 m². The direct face comparison isolates the
+assignment rules from the change in noding, dissolution and evaluation
+domain. Small residual geometric errors must be checked on the actual
+candidate output. [Earlier rule decisions](conservative_rule_ablation.csv)
+
+The exclusive candidate eliminated all measured positive-area overlaps.
+It left 171.1 m² uncovered in a domain where the baseline left
+46,036.7 m² and the conservative pilot left 46,039.9 m². Its district
+polygons and atomic faces both passed QGIS exact-edge validation at zero
+gap width. The residual uncovered area is consistent with the areas
+withheld by the ownership rule. Edge consistency and complete district
+assignment are distinct requirements.
+
+The two largest unassigned dry gaps cover about 105.4 m² in Oskarshamn
+and 34.2 m² in Eskilstuna. Both lie along narrow seams. Their candidates
+are tied under the tested hierarchy. A local centreline is a plausible
+model for a sensitivity comparison, and neither candidate has verified
+ownership of the entire face. The 32,189 m² mixed-surface Heby–Sala
+void is a separate domain question and was excluded by the water rule.
+
+Six inferred faces exceed 10 m of sampled displacement and together
+cover about 49,665 m². The largest is a 42,090 m² Heby–Sala overlap
+assigned to Heby with independent municipal support. Some losing
+electoral geometry is about 78 m from the nearest retained polygon of
+that district. This requires electoral evidence before a default
+district assignment. The maximum measured district boundary change is
+98.8 m. The 10 m sensitivity version represents these and the unresolved
+faces explicitly as unallocated territory.
+
+For `swelections`, the practical product is the official geography
+alongside an optional coverage with uncertainty. Use district polygons
+and unallocated areas together where the priority is a complete spatial
+partition. Use the permissive district inference for sensitivity
+analysis with its uncertainty layer. Keep consequential or tied
+assignments out of default district joins until the territory can be
+supported or the analyst accepts an explicit assumption.
+
+## Intended domain
+
+Start with the union of the 2026 baseline districts in each group.
+Retain electoral coverage outside the administrative reference.
+Add nationally enclosed voids only if the previous diagnostics found no
+mapped water or nested electoral component, and every documented
+neighbouring district belongs to that pilot group. These criteria define
+an operational analytical domain. They use the Topografi 50 water screen
+and do not establish the legal extent of district territory. Untested,
+mixed or mapped water within holes, external corridors, and voids shared
+with districts outside the group remain beyond this reconstruction.
+The map includes spatial layers for excluded enclosed voids and overlaps
+with a non-pilot district, including the Oskarshamn–Västervik waters.
+
+```{r}
+show(get("domain_qa"))
+```
+
+The explicit-domain area is the independent ordinary union of source
+polygons and eligible voids. The polygonised area is the union of the
+selected faces used to construct the candidate. Their directional
+difference bounds domain disagreement introduced by the network.
+
+## Assignment hierarchy
+
+1. Retain every singly claimed original face. Lantmäteriet agreement
+   does not override a singly claimed electoral interior. Record any
+   disagreement between the district code and the administrative polygon.
+2. Resolve a cross-municipality contest when the reference supports one
+   municipality and there is exactly one supported candidate in it. If
+   multiple candidates remain inside the same reference municipality,
+   continue with those candidates.
+3. Use a single 2022 predecessor with at least 95% spatial coverage of
+   the face and at most 5% coverage for each competing candidate.
+   The predecessor relation comes from the final official 2022–2026
+   parliamentary comparability release, with one predecessor and one
+   successor in the retained links. Geometry comes from the archived
+   2022 county files for the participating districts. The official
+   relation concerns comparability of election results. The archived
+   footprints supply supporting geometric evidence for an inference.
+4. Prefer the longest edge in contact with a neighbouring singly
+   claimed face. Break contacts equal to within 1 mm using the
+   distance from a point on the disputed face to a candidate's
+   protected interior. Ties within 1 mm remain unallocated. Candidate
+   districts for a gap come from positive neighbouring edges or
+   documented original gap contacts. Overlap candidates must be original
+   claimants. The face log records the candidates and scores.
+
+Every changed assignment is an inference. No adopted 2026 district
+boundary was independently verified by the pilot. Administrative support
+establishes a basis for municipal ownership, and a documented historical
+analogue can strengthen an electoral inference. Pure geometry indicates
+a reproducible allocation for sensitivity analysis.
+
+Noding and polygonisation use a common network for the group. Districts
+are dissolved from the assigned polygons with coverage union, so shared
+edges inherit the same nodes. The secondary recovery check uses covered
+area for faces smaller than 0.001 m² whose representative point can fall
+onto a boundary at computational precision. Reporting additionally uses
+a 1 mm² area floor. Tolerances are diagnostic, with displacement and
+domain changes measured independently.
+[QGIS coverage validation](https://docs.qgis.org/4.4/en/docs/user_manual/processing_algs/qgis/vectorcoverage.html#validate-coverage)
+
+## Results
+
+```{r}
+show(qa |> select(pilot, version, invalid, empty, overlap_pairs, overlap_area_m2,
+  uncovered_parts, uncovered_area_m2, points_zero, points_multiple))
+```
+
+```{r}
+show(decisions |> summarise(faces = n(), area_m2 = sum(area_m2),
+  max_sample_displacement_m = if (all(is.na(max_local_sample_displacement_m))) NA_real_
+    else max(max_local_sample_displacement_m, na.rm = TRUE),
+  .by = c(original_claims, rule)) |> arrange(original_claims, desc(area_m2)))
+```
+
+The previous pilot's assignment can be read on the same atomic faces in
+`prior_claims` and `prior_ids`. Areas previously unassigned or
+multiply assigned quantify the effect of withholding ambiguous
+territory. Any remaining QGIS invalid edges, domain mismatches or
+independently detected overlaps quantify technical limitations. Narrow
+holes omitted by the domain rule are visible in the excluded-voids layer.
+
+```{r}
+#| label: fig-largest-contest
+#| fig-cap: "Largest original overlap face in the assigned pilot domain. Orange marks the same uncertainty footprint in both panels. Blue marks the administrative reference."
+#| fig-width: 9
+#| fig-height: 4.1
+prior <- here::here("output/municipal-coverage-2026/pilot_geographies.gpkg")
+feature <- uncertainty |> filter(original_claims > 1L) |> slice_max(area_m2, n = 1, with_ties = FALSE)
+box <- st_bbox(feature) + c(-100, -100, 100, 100)
+w <- st_as_sfc(box)
+limit <- function(a) a[lengths(st_intersects(a, w)) > 0L, ]
+maps <- bind_rows(mutate(limit(st_read(prior, "baseline", quiet = TRUE)), variant = "Baseline"),
+                  mutate(limit(geo("exclusive_districts")), variant = "Exclusive assignment"))
+admin <- limit(st_read(prior, "reference_municipalities", quiet = TRUE))
+ggplot2::ggplot() +
+  ggplot2::geom_sf(data = maps, ggplot2::aes(fill = Valdistriktskod), colour = "#404247", alpha = .58, linewidth = .25) +
+  ggplot2::geom_sf(data = admin, fill = NA, colour = "#193b80", linewidth = .45) +
+  ggplot2::geom_sf(data = feature, fill = "#f09425", alpha = .35, colour = "#b64500", linewidth = .55) +
+  ggplot2::facet_wrap(ggplot2::vars(variant), nrow = 1) +
+  ggplot2::coord_sf(xlim = unname(box[c("xmin", "xmax")]), ylim = unname(box[c("ymin", "ymax")]),
+                    datum = NA, expand = FALSE) +
+  ggplot2::labs(fill = "District", caption = paste(feature$face_id, "·", fmt(feature$area_m2), "m²")) +
+  ggplot2::theme_minimal()
+```
+
+```{r}
+show(change |> summarise(
+  total_symdiff_m2 = sum(symmetric_difference_m2),
+  max_abs_net_m2 = max(abs(signed_area_change_m2)),
+  max_whole_boundary_hausdorff_m = max(boundary_hausdorff_m),
+  districts_with_changed_component_match = sum(!matched_components),
+  original_components_lost = sum(lost_components),
+  additional_components = sum(added_components), .by = version))
+```
+
+The district boundary displacement is discrete Hausdorff distance on the
+whole boundary. Removing a duplicate ring or closing a hole can give a
+large value even if most segments retain their position. The local
+sample measure reports the largest distance from a changed face vertex
+to the relevant gaining source district or losing reconstructed district.
+It is a sampled measure and gives no continuous distance guarantee.
+Per-district original uncontested area loss is independently checked by
+subtracting known source overlaps from the territory removed.
+The maximum independently measured loss of uncontested source area was
+0.0022 m² in any district, 0.0061 m² across the whole pilot. All original
+components retained a material match. Five districts changed their
+component matching and gained six components in total. The independent
+domain comparison found about 0.48 m² missing and 0.45 m² added when
+forming the exact-coordinate network. These are geometric differences
+distinct from the withheld territory.
+
+## Use in point and area analyses
+
+```{r}
+show(get("shared_vertices") |> summarise(vertices = n(),
+  strict_interior_conflicts = sum(interior > 1),
+  multiple_closed_covers = sum(covers > 1), no_closed_cover = sum(covers == 0),
+  .by = version))
+show(get("overlays") |> summarise(windows = n(), maximum_duplicate_m2 = max(duplicate_m2),
+  maximum_uncovered_m2 = max(uncovered_m2), .by = version))
+```
+
+The point sample tests face interiors at the reporting floor. The
+separate vertex sample uses exact exported shared coordinates. Multiple
+closed covers at such coordinates express boundary ambiguity. Multiple
+strict interior memberships indicate an areal conflict. A single
+interior hit inside a disputed footprint is a model-dependent
+assignment. Retain all boundary codes at exact ties. Keep the
+uncertainty flag in joins and report results with and without disputed
+assignments when those areas materially affect results. Overlay windows
+include the largest disputes and a regular grid clipped to the declared
+domain. They measure duplicate and uncovered area separately.
+
+## Files and reproduction
+
+[Pilot polygons, uncertainty and excluded areas](exclusive_pilot.gpkg) ·
+[Preserved claims outside their coded municipality](administrative_disagreement.gpkg) ·
+[District area and boundary changes](district_changes.csv) ·
+[Face decision ledger](assignment_uncertainty.csv) ·
+[Protected source interiors](protected_source_interiors.csv) ·
+[Input checksums](inputs.csv)
+
+The optional `coverage_with_unknowns.gpkg` gives a spatial alternative
+for analyses that require more conservative ownership. It retains
+unallocated areas as polygons alongside the dissolved districts. It
+withholds assigned faces when the sampled displacement exceeds 10 m,
+a sensitivity threshold selected for this comparison. The threshold
+does not identify the legal boundary or certify the remaining assignments.
+This hybrid partition contains 156 district polygons and 568 unallocated
+faces covering 49,836 m². It passed QGIS exact-edge validation and matched
+the polygonised domain with zero measured symmetric difference.
+[Hybrid partition](coverage_with_unknowns.gpkg) ·
+[Hybrid partition QA](partition_qa.csv)
+
+```bash
+Rscript scripts/study_exclusive_coverage_2026.R <new-output-directory>
+Rscript scripts/test_exclusive_coverage_2026.R <new-output-directory>
+```
+
+Run QGIS `native:coveragevalidate` with `GAP_WIDTH=0` on
+`exclusive_districts` and the unmerged `atomic_faces` layer. Check
+uncovered material against the explicit domain independently of
+the exact-edge validator. Render with the repository as Quarto's
+execution directory.

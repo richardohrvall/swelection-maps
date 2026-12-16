@@ -45,6 +45,21 @@ and should not be treated as authoritative source files.
 - When cleaning topology, diagnose problems before applying automated fixes.
 - Do not remove small polygons solely based on area without checking whether they
   may represent real islands or other legitimate geography.
+- Define the intended electoral domain explicitly. Preserve single-claim
+  source interiors, and reconstruct conflicting claims on shared, noded
+  boundaries. Use date-appropriate administrative geography as evidence
+  for ownership without replacing the electoral footprint wholesale.
+- Require complete and exclusive coverage of the intended domain for a
+  production analytical profile. Where the territorial structure supports a
+  reproducible inference, assign the area and retain it in the uncertainty
+  layer. Exact topology does not establish exact official boundaries.
+- Record every inferred or disputed assignment with its footprint,
+  alternatives, rule and source evidence. Use classes A to D from
+  independently verified corrections through consequential or unresolved
+  inference. Verify written outputs for exclusive interiors, matching
+  edges and area accounting, including across administrative boundaries.
+- Preserve the versioned official source import and provide a reproducible
+  conservative alternative that marks withheld territory as unknown.
 
 ## Election geographies
 
@@ -57,6 +72,13 @@ Relevant geography types include:
 For 2026, the nationwide election-district file should be treated as the primary
 source. County-specific files are secondary/reference material.
 
+Derive higher geographic levels by dissolving validated district coverage
+with verified event- and ballot-specific memberships. Retain independent
+official boundaries for validation. For a re-election, verify the legally
+applicable district division, identifiers and scope before reusing the
+preceding ordinary geography. Collection districts have no ordinary
+district polygon.
+
 ## Longitudinal work
 
 A later project stage will create crosswalks between election districts over time
@@ -67,6 +89,15 @@ Therefore:
 - preserve election year and election type
 - retain official comparability information where available
 - avoid transformations that would make later spatial crosswalks harder to audit
+- apply comparable reconstruction rules and a common documented water mask
+  when the analysis calls for a common land definition
+- establish geometric continuity independently of code stability or official
+  result comparability before sharing a boundary representation across years
+- record separately differences from source geometry, within-election repairs,
+  any later longitudinal reconciliation, and water-mask effects
+- use eligible-voter changes from like-for-like official results as an
+  independent review signal, including paired neighbour changes and complete
+  split or merger groups. Keep voter counts out of the geometric screening.
 
 ## Safety
 

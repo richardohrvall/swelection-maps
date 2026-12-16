@@ -128,7 +128,8 @@ cell.
 - **Scope** · Selected general elections, in particular 2006, 2010, 2014,
   2022 and 2026. Parliamentary, municipal and county-council or regional
   constituencies.
-- **Category and status** · Missing or partial local coverage. Open.
+- **Category and status** · Independent reference coverage is incomplete.
+  Separate files are a lower priority for levels with verified memberships.
 - **Evidence and checks** · The 2010 parliamentary constituency Shapefile
   contains only Stockholms kommun (`01`). Separate 2026 constituency polygons
   were not found locally, though the districts carry constituency fields.
@@ -136,17 +137,17 @@ cell.
   set of higher levels in 2014, and county district files for 2022.
   [2010 constituency source](../data/raw/valmyndigheten/2010/riksdagsvalkrets)
   · [2026 district reference table](../data/raw/valmyndigheten/2026/reference-tables)
-- **Follow-up and resolution** · Check the needed levels by ballot and date
-  with Valmyndigheten and county archives. If a later project stage derives
-  constituency polygons from official district memberships, record their
-  derivation and source membership separately.
+- **Follow-up and resolution** · Dissolve validated districts using the
+  verified election-specific membership for each ballot. Seek additional
+  official material for missing or contradictory memberships and
+  consequential disagreements in the derived outline.
 
 ## GEO-005 · Re-election geographies
 
 - **Scope** · Orsa 2003 (KF), Västra Götaland and Örebro Nordöstra 2011
   (RF and KF respectively), Båstad 2015 (KF), and Falun 2019 (KF).
-- **Category and status** · Missing local event-specific polygon coverage.
-  Open.
+- **Category and status** · Event-specific source polygons remain unverified.
+  Prioritise verification of the applicable division and footprint.
 - **Evidence and checks** · The `swelections` event registry identifies these
   reruns and their distinct scopes. For 2011 it points to comparison tables
   and, in Västra Götaland, a district-level eligible-voter file. Those are
@@ -154,8 +155,123 @@ cell.
   [Event registry and source URLs](https://github.com/richardohrvall/swelections/blob/main/R/re_elections.R)
   · [2011 re-election statistics](https://historik.val.se/val/om2011/statistik/index.html)
 - **Follow-up and resolution** · Check county decisions, election rolls and
-  municipal maps for each rerun's actual reference date and footprint.
-  Reuse of ordinary-election boundaries requires event-specific evidence.
+  municipal maps for the actual reference date and footprint. Reuse
+  preceding ordinary geometry once applicable divisions and IDs agree.
+  Seek event-specific linework where the verification shows a change.
+
+## GEO-006 · Large 2026 boundary disagreements
+
+- **Scope** · 2026 analytical district geometry, particularly the
+  Oskarshamn–Västervik overlap between districts `08820319` and `08830310`.
+- **Status** · Confirmed positive intersection in the official source
+  geometry. Boundary ownership is unresolved. The extent is approximately
+  0.725 km². The independent municipality reference supplies supporting
+  evidence about the seam and reflects its own source and vintage.
+  The largest enclosed void, `G-09948`, covers about 32,189 m² on
+  the Heby–Sala boundary and contains both mapped water and areas
+  outside the water mask. Its intended use and assignment remain open.
+- **2026 reconciliation evidence** · The Oskarshamn–Västervik
+  overlap is wholly mapped water. The current Lantmäteriet reference
+  assigns nearly all of it to Västervik. The county archive reproduces
+  the national electoral claim, and the 2022 evidence covers only
+  part of the footprint. The Heby–Sala void is almost entirely in
+  reference Sala. Uppsala County decision 8430-2025 adopts Heby's
+  2026 district map, but the 1:250,000 annex cannot adjudicate the
+  Sala electoral claim at this seam.
+  [County decision and annex, pp. 30–37](https://www.heby.se/download/18.39bae26919afcd9641a7fb55/1765359872190/Samlingshandling%20f%C3%B6r%20Kf_2025-12-17.pdf#page=30)
+- **Evidence needed** · The effective county decisions with adopted GIS
+  annexes, the municipal boundary vintage used in those decisions, and
+  the two contemporaneous county source layers. Record provenance and
+  jurisdiction before making any assignment. [Topology review](../analysis/04_review_topology_2026.qmd)
+
+## GEO-007 · Intended holes, water coverage and shared-edge acceptance
+
+- **Scope** · 2026 source gaps and future analytical production QA.
+- **2026 production review** · Exact-edge validation and explicit domain
+  accounting are project checks. Keep authority enquiries focused on
+  consequential original footprint omissions, mixed shoreline voids,
+  and ownership in GEO-006. The production candidate records inferences
+  for all previously unassigned network faces and the four added dry
+  holes. At G-04010, the complete narrow seam sits essentially inside
+  the 2026 Hässleholm reference. The 2022 electoral polygons support a
+  conflicting claim across part of the seam. The alternative includes
+  the seam with class D and retains the historical evidence. At G-01302,
+  the void lies entirely in mapped surface water and overlaps very
+  little of the 2022 electoral coverage. The remaining original source
+  strips in the void fall within the coordinate band.
+  [Production specification](production_electoral_geography.md)
+- **Enclave G-08023** · The 2026 municipal reference places the
+  8,882 m² enclave anchored at LM-0272 in municipality `1981`. The
+  electoral release has a hole at the anchor and the sole supported
+  adjacent candidate is district `20840401`. The primary candidate
+  preserves the area with that inferred assignment. The class D review
+  supplement marks it as unknown in the conservative version. Seek
+  the election-date administrative boundary and district membership.
+- **Status** · The 14,169 records are enclosed voids in the nationwide
+  electoral union. Their geometry and water-mask context are measured.
+  Their intent and cause remain uncertain. Grid rounding can reduce their
+  count while increasing their aggregate area.
+- **Evidence needed** · Electoral map annexes or geometry metadata that
+  identify intentional uncovered areas, a reference suitable for narrow
+  channels and offshore limits, and documented source precision. Use
+  verified error classes to select a tolerance and require an
+  edge-matching check before adopting a topology-repaired release.
+  [Topology review](../analysis/04_review_topology_2026.qmd)
+- **2026 reconciliation evidence** · The 24 sampled thin components
+  in `analysis_land` coincide with Topografi 50 non-water mark polygons.
+  They remain candidates for shoreline comparison against higher-
+  resolution data. Their classification in Topografi 50 supplies no
+  rule to remove them. Three provisional dry overlap edits pass the
+  current reference and enclave screens. A fourth face touches a
+  reference municipal internal ring and is withheld.
+  [Territorial reconciliation review](../analysis/05_reconciliation_2026.qmd)
+- **Local reconstruction trial** · An exact one-district ring or a narrow
+  two-district seam with consistent opposing ownership can support a bounded
+  topological inference. The decision log identifies these inferences and
+  partitions supported by the municipal reference separately. Exterior
+  reference differences, water-related or ambiguous gaps, and larger overlaps
+  remain review cases. Check edge matching independently before promotion.
+  [Local reconstruction review](../analysis/06_topology_reconstruction_2026.qmd)
+- **Coverage subdivision study** · Review the separate experimental
+  coverage and the class D ledger before adoption. The largest dry
+  disputes still need case-specific adopted map lines, particularly
+  the Heby–Sala overlap and voids and the Mönsterås–Oskarshamn void.
+  Published comparisons concern results, and municipality ownership
+  can leave district ownership unresolved. Keep residual edges and
+  ambiguous point assignments visible in downstream overlays.
+  [Coverage reconstruction review](../analysis/07_electoral_coverage_2026.qmd)
+- **Municipality-constrained pilot** · The reference passed nationwide
+  exact-edge and country-closure checks. The electoral pilot reduced flagged
+  edge length, but still failed the coverage check and retained substantive
+  gaps and overlaps. Whole-municipality clipping would also alter dry areas
+  where the electoral and administrative sources disagree. Retain the
+  production baseline and prioritise the retained footprints for review.
+  [Municipality-constrained study](../analysis/08_municipal_electoral_coverage_2026.qmd)
+- **Exclusive-assignment pilot** · Use the documented electoral analysis
+  domain to measure gaps independently from shared-edge validation.
+  Keep the assignment evidence and unresolved faces with the output.
+  The historical comparison and administrative polygons support local
+  inference. Adopted 2026 district limits are still needed to verify
+  consequential inferred assignments.
+  [Exclusive-assignment study](../analysis/09_exclusive_electoral_coverage_2026.qmd)
+- **Nationwide review** · Review the largest revised territories, the
+  displacement screen and unresolved dry faces before promotion.
+  Prioritise the adopted digital electoral maps for the Heby–Sala and
+  Kalmar County cases, and dated shoreline evidence for external
+  differences. Record prior and competing claims with any later change.
+  [Nationwide reconstruction](../analysis/10_national_electoral_coverage_2026.qmd)
+- **Independent source-domain residuals** · The recommended source-grid
+  reconstruction passes exact shared-edge validation. Review the
+  unsnapped domain differences at dry voids G-10752 (Arboga) and G-09816
+  (Eskilstuna). Their candidate districts and footprints are in the
+  unassigned domain review layer. The extra dry-line variant recovered
+  the larger gap but retained an exact-edge flag.
+- **Local gap evidence** · The linked 2022 geometry supports Hällberga
+  for almost all of G-09816 and Ladubacksgärdena–N Skogen for most of
+  G-10752. Shared local edges give competing candidates similar support.
+  Keep the published review footprints explicitly unallocated pending
+  a documented local decision on the 2026 line.
+  [Final review](../analysis/11_final_review_and_longitudinal_pilot.qmd)
 
 ## COMP-003 · Comparability criteria across releases
 
@@ -206,3 +322,19 @@ cell.
 - **Follow-up and resolution** · Use the `swelections` release inventory and
   archived final results to fill available reference gaps. Use authoritative
   event metadata for date checks and record which releases were compared.
+
+## CARTO-001 · Cartographic clipping and shoreline review
+
+- **Scope** · 2026 analytical land and all three cartographic profiles.
+- **Status** · The reviewed offshore footprints and 22 profile-specific
+  lake exceptions have a documented production treatment.
+- **Evidence and checks** · The offshore evidence distinguishes the
+  Topografi 50 unmapped national margin from internal sea-tile joins and
+  mapped sea-to-land shorelines. It screens complete long components.
+  Short fragments and ribbons attached to real land require a different
+  screen. All 17 detailed and five regional lake objects, including
+  Bolmen and Foxen–Stora Le in both, are clipped on a shared noded network.
+  The release retains the directional and per-object QA.
+- **Follow-up** · Reuse the complete object and evidence-based marine
+  rules on dated reference layers in the historical workflow. Review
+  newly encountered ribbon shapes using their source evidence.

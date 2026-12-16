@@ -1,0 +1,415 @@
+---
+title: "Reconstructing 2026 electoral geography as a polygon coverage"
+format:
+  html:
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+here::i_am("analysis/07_electoral_coverage_2026.qmd")
+out <- here::here(Sys.getenv("SWELECTION_COVERAGE_REVIEW", "output/coverage-2026/final-review"))
+get <- function(name) {
+  types <- if (name == "decisions") readr::cols(detail = readr::col_character()) else NULL
+  readr::read_csv(file.path(out, paste0(name, ".csv")), col_types = types, show_col_types = FALSE)
+}
+show <- function(x, digits = 4) knitr::kable(x, digits = digits)
+national <- get("national_qa")
+quality <- get("coverage_qa")
+decisions <- get("decisions")
+fmt <- function(x, digits = 0) format(round(x, digits), big.mark = ",", scientific = FALSE)
+```
+
+## What changed nationwide
+
+The experiment assigned a common ownership partition to each eligible
+disputed site. It reconstructed **`r fmt(quality$repaired_work_units)`** work
+units. A work unit normally corresponds to one void or pair overlap.
+Intersecting pair overlap footprints are grouped and assessed together.
+The experimental GeoPackage is a review candidate with unresolved coverage
+explicitly retained in the companion audit GeoPackage.
+
+```{r}
+show(national[c("defect", "before_count", "after_count", "eliminated_original_at_floor",
+  "eliminated_original_pct_at_floor", "before_area_m2", "after_area_m2", "new_footprint_m2")],
+  digits = 6)
+```
+
+The analysis domain starts with the nationwide electoral union. It includes
+additional enclosed territory only where the reconstruction establishes
+ownership. Baseline exterior openings, unresolved enclosed areas, mapped
+surface water and source-extent differences have their own diagnostics.
+Overlap areas are summed by district pair. A three-way overlap can
+contribute to more than one pair.
+
+```{r}
+show(get("tolerance_qa"), digits = 6)
+if (file.exists(file.path(out, "overlap_footprints.csv"))) show(get("overlap_footprints"))
+if (file.exists(file.path(out, "initial_footprint_verification.csv"))) {
+  get("initial_footprint_verification") |> dplyr::mutate(stage = "Before withdrawal", .before = 1) |>
+    dplyr::bind_rows(get("footprint_verification") |>
+      dplyr::mutate(stage = "After withdrawal", .before = 1)) |> show(digits = 8)
+}
+```
+
+The first footprint comparison uses the R `geos` engine. The verification
+recalculates directional differences for nonidentical overlap pairs and
+material void flags using the GEOS build linked to `sf`. For example,
+the first comparison attributed 5.11 m² of new overlap to
+`O-22831424-23030101`. The directional overlay measures zero added
+territory for that pair. The replay uses the verified footprint to
+trace genuine newly introduced defects back to their implicated edits.
+
+## Why the first experiment closed 157 voids
+
+The previous rules combined a 10 m² area cap, a 0.20 m fixed-strip span,
+roughly 0.10 m displacement, strict directional agreement along single
+monotone sections, and transactional district batches. Fixed-strip span
+can be large for a thin curved void. A failed operation could withdraw
+other geographically separate sites in the same district.
+
+```{r}
+get("previous_rejections") |> dplyr::filter(kind == "gap") |>
+  dplyr::select(decision, faces, area_m2, area_outside_water_mask_m2) |> show()
+```
+
+The largest exclusion by count came from the combined area, relative-area
+and width screen. The largest by area came from the mapped or mixed water
+screen. Additional losses came from directional and administrative evidence
+requirements and from application guards. These recorded reasons are
+first-failure categories. A face can also fail a later check. Geometry
+errors and site-budget limits are logged separately from ownership
+uncertainty in the new experiment.
+
+```{r}
+previous_batch <- file.path(out, "previous_batch_isolation.csv")
+if (file.exists(previous_batch)) {
+  get("previous_batch_isolation") |>
+    dplyr::summarise(previously_rejected = dplyr::n(),
+      original_plans_recreated = sum(old_plan_recreated),
+      passed_local_guards_in_retest = sum(passed_isolated_local_safeguards),
+      passed_after_dividing_a_failed_batch = sum(passed_after_dividing_a_failed_batch),
+      retestable_area_m2 = sum(area_m2[passed_isolated_local_safeguards])) |>
+    show()
+}
+```
+
+This retest reconstructs the earlier proposals and applies them to
+spatially independent groups. Its counts measure local feasibility only.
+The experimental layer comes from the new ownership subdivision and its
+own nationwide readback QA.
+
+```{r}
+first_decisions <- file.path(dirname(out), "parallel-assembly", "decisions.csv")
+if (file.exists(first_decisions)) {
+  first <- readr::read_csv(first_decisions, col_types = readr::cols(detail = readr::col_character()),
+                           show_col_types = FALSE)
+  retained <- decisions$anomaly_id[decisions$decision == "Reconstructed"]
+  show(tibble::tibble(
+    reconstructed_after_initial_assembly = sum(first$decision == "Reconstructed"),
+    initial_recoveries_from_independent_groups = sum(first$independent_group_recovered),
+    recoveries_retained_after_readback_review = sum(
+      first$anomaly_id[first$independent_group_recovered] %in% retained)))
+}
+```
+
+## How ownership is reconstructed
+
+1. Retain the original geometry outside identified disputed sites. Treat
+   intersecting pair-overlap footprints as one work unit. Check for
+   additional original claimants.
+2. At a gap, subtract all original district claims in the local window
+   before assigning the remainder. For an overlap, compute the exclusive
+   flanks from the surrounding original districts, then verify every
+   allocation lies inside its winning district's original claim.
+3. Use a municipal partition where all participating districts have distinct
+   municipalities and the independent polygons close the face. Where all
+   parties share a municipality, label sites along the original defect
+   edges through exclusive contact. Split the face into a single Voronoi
+   subdivision and dissolve the cells by their contact labels. Every
+   participating district must have an exclusive supporting flank. At
+   a junction this can create three or more ownership regions. Ties at
+   the input sites supply no label. The rule uses the placement of
+   territorial contacts.
+4. Limit the entire allocation to a local distance neighbourhood around
+   its owner's original geometry. For overlaps, also check the removal
+   against each loser's remaining geometry. The certificate uses a chordal
+   approximation of the distance buffer and a 1 mm² maximum residual
+   allowance per checked piece. For gaps this is a bound on added territory
+   relative to the original owner. For overlaps it bounds the reach of
+   removed territory from the retained owner. Both are local movement
+   bounds with the stated area allowance.
+5. Apply both sides as a transaction. Test component counts and correspondence,
+   district validity, ring counts, area accounting and change outside the
+   planned footprints. When a batch fails, evaluate spatially separate
+   groups independently. The tested run screens these groups on small
+   clipped windows using vectorised GEOS operations. Reapply and check
+   the complete district before accepting changes. Reopen the result
+   and remeasure coverage nationwide.
+
+The subdivision constructs polygon faces before district assembly.
+Generic coverage cleaning provides an alternative pattern for noding and
+polygonising edges, with its own gap and overlap merge strategies. The
+ownership rules here are explicit in the allocation ledger, so a failed
+ownership test leaves the site in the review queue. [GEOS coverage cleaner](https://libgeos.org/doxygen/classgeos_1_1coverage_1_1CoverageCleaner.html)
+
+Where neighbouring districts from the same municipality compete inside a
+cross-municipality site, the episode needs further evidence. Municipal
+agreement can establish ownership at the municipal scale, while a precise
+district allocation can still be uncertain. The class definitions are
+**A** for independently verified election boundary correction, **B** for
+strong administrative and geographic support, **C** for limited inferred
+reconstruction and **D** for unresolved or larger sites requiring review.
+
+```{r}
+show(tibble::tribble(~tier, ~area_cap_m2, ~relative_area_cap, ~movement_cap_m,
+  "Tight", 10, 0.00001, 0.10,
+  "Moderate", 50, 0.00005, 0.50,
+  "Extended", 200, 0.00010, 2.00), digits = 5)
+decisions |> dplyr::filter(!is.na(attempted_tier)) |>
+  dplyr::summarise(proposals = dplyr::n(), reconstructed = sum(decision == "Reconstructed"),
+    reconstructed_m2 = sum(area_m2[decision == "Reconstructed"]),
+    .by = c(kind, attempted_tier)) |> show()
+if (file.exists(file.path(out, "exclusive_site_review.csv"))) {
+  get("exclusive_site_review") |> dplyr::count(kind, site_budget_exceeded) |> show()
+}
+```
+
+The table classifies each proposal by the tightest applicable combination
+of area, relative area and movement. All tiers use the same local support,
+water and component checks. The cuts are experimental and imply neither
+survey precision nor a legal tolerance. Voronoi sites are spaced at most
+0.5 m along the original edge segments, with a work limit of 1,600 sites
+per face. Cross-municipality reference partitions use direct polygon
+overlay.
+
+```{r}
+decisions |>
+  dplyr::filter(decision == "Reconstructed") |>
+  dplyr::summarise(work_units = dplyr::n(), original_area_m2 = sum(area_m2),
+    median_bound_m = stats::median(boundary_movement_upper_m),
+    p95_bound_m = stats::quantile(boundary_movement_upper_m, 0.95),
+    max_bound_m = max(boundary_movement_upper_m),
+    .by = c(kind, evidence_class, method)) |>
+  show()
+```
+
+Accepted class B and C edits are analytical reconstructions. The
+national ledger retains the original disputed footprint, its decision,
+all available original contacts, and the individual allocation polygons.
+
+| Output | Contents |
+|---|---|
+| `experimental_coverage.gpkg`, `districts` | Experimental geometry with the baseline district attributes and identifiers |
+| `coverage_audit.gpkg`, `reconstructed_or_disputed_areas` | Original work-unit footprints, source anomaly IDs, decisions, reason, evidence class and displacement bound |
+| `coverage_audit.gpkg`, `reconstructed_allocations` | Reconstructed area and assigned district identifier for each ownership part |
+| `coverage_audit.gpkg`, remaining void and overlap layers | Full post-reconstruction defect footprints and their attributed new area |
+| `priority_land_cases.csv` and companion evidence tables | Ranked sites outside mapped water and the comparison or documentation links for the selected cases |
+
+```{r}
+decisions |>
+  dplyr::summarise(reconstructed = sum(decision == "Reconstructed"),
+    retained_for_review = sum(decision != "Reconstructed"), .by = evidence_class) |>
+  tidyr::complete(evidence_class = c("A", "B", "C", "D"),
+    fill = list(reconstructed = 0L, retained_for_review = 0L)) |> show()
+```
+
+## Substantive land cases
+
+```{r}
+get("priority_land_cases") |>
+  dplyr::filter(!is.na(case_name)) |>
+  dplyr::select(case_name, anomaly_id, area_outside_water_mask_m2, minimum_width_m,
+    covered_by_reference_municipality_m2, covered_by_selected_2022_municipalities_m2,
+    positive_2022_district_claims) |> show()
+if (file.exists(file.path(out, "priority_territorial_scenarios.csv"))) {
+  get("priority_territorial_scenarios") |>
+    dplyr::filter(sampled_interior_points > 0) |>
+    dplyr::select(anomaly_id, district_code, hypothetical_gain_m2, hypothetical_loss_m2,
+      sampled_interior_points, max_sampled_distance_to_retained_or_original_m) |> show()
+}
+```
+
+The sampled distances are lower bounds for hypothetical changes along
+the municipal partition. The scenarios inform the review of large sites
+and were excluded from the geometry build.
+
+- **Heby–Sala overlap.** The current municipal and county reference
+  strongly supports Heby across most of the disputed footprint. The 2022
+  electoral geometries already contain the overlap. Valmyndigheten lists
+  Västerlövsta Västra–Enåker as `Kan jämföras` and Sala Östra as
+  `Ej jämförbart` in the final 2022–2026 release. The published Heby
+  decision documents district adjustments. A georeferenced decision
+  line at this reach would support a 2026 correction. [Heby adopted material](https://www.heby.se/download/18.39bae26919afcd9641a7fb55/1765359872190/Samlingshandling%20f%C3%B6r%20Kf_2025-12-17.pdf#page=30)
+- **Mönsterås–Oskarshamn void.** The administrative evidence supports
+  Oskarshamn over nearly all the void. Earlier electoral coverage includes
+  Fliseryd and district 08820515. Oskarshamn adopted an amalgamation
+  and district boundary adjustments, and Svalliden–Bockara is
+  `Ej jämförbart`. An authoritative 2026 district line around this
+  footprint is the key additional evidence. [Oskarshamn council decision](https://www.oskarshamn.se/globalassets/mer-om-kommunen/dokument/protokoll-kf/2025/ks-2022_001162-88-protokoll--kommunfullmaktige-2025-10-20-629527_5_1.pdf#page=19)
+- **Heby–Sala voids.** Approximately 21,593 m² and 19,892 m² lie outside
+  the water mask. The reference puts practically all
+  of both footprints in Sala. Möklinta is `Ej jämförbart` in the final
+  release. Sala records describe revisions involving Möklinta. Check the
+  actual adopted seam and treatment of water in both gap footprints.
+  [Sala council material](https://www.sala.se/resources/files/%2F_Nystruktur%2FProtokoll-kallelser%2FPolitisk%20organisation%2FKommunstyrelsens%20ledningsutskott%2F2025%2F2025-02-19%2F/Protokoll%20KSLU%202025-02-19.pdf#page=23)
+- **Skellefteå–Arvidsjaur overlap.** The administrative partition
+  overwhelmingly supports Arvidsjaur. The reference layer and the
+  earlier overlapping claimants support separate follow-up along the
+  corridor. Both current districts are officially comparable to their
+  own predecessor. These assessments concern results and carry no
+  surveyed boundary geometry. [Valmyndigheten sources](https://www.val.se/valresultat-och-statistik/statistik-och-data/radata-val-2026)
+
+The 2026 county files replicate the nationwide geometry for the checked
+districts. The selected 2022 files and published comparability links are
+used here solely as evidence for review of the 2026 anomalies. The
+comparable status describes an official result comparison. These major
+cases stay in class D.
+
+## Analytical QA and reproducibility
+
+```{r}
+show(tidyr::pivot_longer(quality, dplyr::everything(),
+  values_transform = list(value = as.character)), digits = 8)
+show(get("runtime"))
+if (file.exists(file.path(out, "readback_guards.csv"))) show(get("readback_guards"), digits = 7)
+```
+
+The raw GeoJSON is read in its original CRS and projected into EPSG:3006
+for comparison. In the raw-to-experimental symmetric differences, any
+invalid raw polygon receives the same validity normalisation used to
+make the comparison computable. The raw-invalid flags are retained
+in the district QA. The valid analytical baseline is compared directly.
+
+```{r}
+if (file.exists(file.path(out, "point_in_reconstructed_allocations.csv"))) {
+  points <- get("point_in_reconstructed_allocations")
+  points |> dplyr::summarise(
+    interior_tests = dplyr::n(), baseline_unassigned = sum(baseline_within == 0),
+    baseline_multiple = sum(baseline_within > 1),
+    experiment_unique_expected = sum(correct_unique_after)) |> show()
+  points |>
+    dplyr::mutate(area_band = cut(allocation_m2, c(0, 0.000001, 0.01, Inf), right = FALSE)) |>
+    dplyr::summarise(points = dplyr::n(), unique_expected = sum(correct_unique_after),
+      unassigned = sum(experiment_within == 0), multiple = sum(experiment_within > 1), .by = area_band) |>
+    show()
+  points |>
+    dplyr::filter(allocation_m2 >= 0.01, !correct_unique_after) |>
+    dplyr::select(anomaly_id, allocation_owner, allocation_m2, experiment_within,
+      experiment_within_ids, experiment_intersect_ids) |>
+    show()
+  if (file.exists(file.path(out, "material_point_verification.csv"))) {
+    show(get("material_point_verification"), digits = 12)
+  }
+  if (file.exists(file.path(out, "point_on_reconstructed_boundaries.csv"))) {
+    get("point_on_reconstructed_boundaries") |> dplyr::count(test_type, within, intersects) |> show()
+  }
+  get("analysis_overlay_tests") |> dplyr::summarise(
+    tests = dplyr::n(), baseline_gap_m2 = sum(baseline_gap_m2),
+    experiment_gap_m2 = sum(experiment_gap_m2),
+    baseline_overlap_excess_m2 = sum(baseline_overlap_excess_m2),
+    experiment_overlap_excess_m2 = sum(experiment_overlap_excess_m2), .by = test_type) |> show()
+  get("aggregation_qa") |> dplyr::summarise(groups = dplyr::n(),
+    excess_m2 = sum(duplicate_area_m2), .by = c(version, grouping)) |> show()
+}
+if (file.exists(file.path(out, "edge_validation.csv"))) show(get("edge_validation"))
+if (file.exists(file.path(out, "reference_enclave_qa.csv"))) {
+  get("reference_enclave_qa") |>
+    dplyr::summarise(reference_rings = dplyr::n(),
+      changed_interior_anchor_assignments = sum(baseline_point_districts != experiment_point_districts,
+        na.rm = TRUE),
+      largest_loss_of_matching_area_m2 = min(matching_area_change_m2)) |> show()
+}
+```
+
+Independent edge diagnostics use the QGIS Native Validate Coverage
+algorithm at gap widths 0 and 0.5 m. The lengths sum the flagged segments
+by district, so an edge can be counted on more than one claimant.
+The point and overlay tables report the predicates and intersections
+returned by those workflows. Directional difference checks establish
+area coverage separately, including for the two exceptional point
+tests in allocations of at least 0.01 m². Both points lie within
+0.000022 m of the expected district boundary.
+
+An application should handle exact shared-boundary locations as a
+separate spatial predicate outcome. Strict polygon interiors define
+one-owner analytical assignment in reconstructed areas. A point lying
+exactly on a shared edge may intersect both polygons and requires a
+documented analytical or official assignment rule.
+For automated point linkage, retain the predicate result and the
+applicable dispute ID. Route points intersecting a residual overlap or
+an enclosed void to review. Apply the same domain and dispute mask to
+both sides of an areal interpolation.
+
+## Local before-and-after views
+
+```{r}
+#| results: asis
+#| fig-width: 9
+#| fig-height: 3.4
+base <- sf::st_read(here::here("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"),
+                    "analysis", quiet = TRUE)
+candidate <- sf::st_read(file.path(out, "experimental_coverage.gpkg"), "districts", quiet = TRUE)
+work <- sf::st_read(file.path(out, "coverage_audit.gpkg"), "reconstructed_or_disputed_areas", quiet = TRUE)
+maps <- work |> dplyr::filter(decision == "Reconstructed") |>
+  dplyr::group_by(kind, evidence_class) |> dplyr::slice_max(effective_width_m, n = 1,
+  with_ties = FALSE) |> dplyr::ungroup()
+for (i in seq_len(nrow(maps))) {
+  f <- maps[i, ]
+  ids <- strsplit(f$touching_ids, "|", fixed = TRUE)[[1L]]
+  panel <- rbind(dplyr::mutate(base[base$Valdistriktskod %in% ids, ], stage = "Before"),
+    dplyr::mutate(candidate[candidate$Valdistriktskod %in% ids, ], stage = "After"))
+  panel$stage <- factor(panel$stage, c("Before", "After"))
+  frame <- sf::st_bbox(f)
+  pad <- max(0.06, max(frame[3:4] - frame[1:2]) * 0.13)
+  cat("\n\n")
+  print(ggplot2::ggplot(panel) +
+    ggplot2::geom_sf(ggplot2::aes(fill = Valdistriktskod), colour = "#2f3e46", linewidth = 0.26) +
+    ggplot2::geom_sf(data = f, fill = NA, colour = "#c54b0a", linewidth = 0.42) +
+    ggplot2::facet_wrap(~stage) +
+    ggplot2::coord_sf(xlim = frame[c(1, 3)] + c(-pad, pad),
+      ylim = frame[c(2, 4)] + c(-pad, pad), expand = FALSE, datum = NA) +
+    ggplot2::scale_fill_manual(values = c("#8bc3bb", "#a9bade", "#e7bb72", "#8ba6a2", "#db95a8")) +
+    ggplot2::labs(title = paste(f$anomaly_id, f$method),
+      subtitle = sprintf("Original footprint outlined in orange · movement bound %.3g m",
+        f$boundary_movement_upper_m), fill = "District") +
+    ggplot2::theme_minimal(base_size = 11) + ggplot2::theme(legend.position = "bottom"))
+}
+```
+
+```{r}
+decisions |> dplyr::filter(decision != "Reconstructed") |>
+  dplyr::summarise(work_units = dplyr::n(), area_m2 = sum(area_m2),
+    .by = c(kind, decision)) |> dplyr::arrange(kind, dplyr::desc(work_units)) |> show()
+```
+
+Run the R processing, practical tests and priority review from the
+repository root. Each output directory is separately versioned by the
+run operator. The original source and production file are retained.
+The reported assembly uses `SWELECTION_COVERAGE_WORKERS=4` and
+`SWELECTION_CLIPPED_ISOLATION=true`. These settings parallelise checks
+across districts and select the clipped-window screening path.
+
+```sh
+Rscript scripts/study_coverage_2026.R <new-directory> all
+Rscript scripts/study_coverage_2026.R <review-directory> retry <new-directory>
+Rscript scripts/review_coverage_cases_2026.R <review-directory>
+Rscript scripts/review_coverage_cases_2026.R <review-directory> batches
+Rscript scripts/review_coverage_cases_2026.R <review-directory> enclaves
+Rscript scripts/test_coverage_analysis_2026.R <review-directory>
+```
+
+Use the chosen review directory for the auxiliary case and enclave
+outputs as well as the coverage diagnostics before rendering.
+Carry over `previous_rejections.csv` from the first run. To include
+the independent QGIS checks, save the baseline and experiment layers
+for the zero-width and half-metre runs as `edge_baseline.gpkg`,
+`edge_baseline_half_metre.gpkg`, `edge_experiment.gpkg` and
+`edge_experiment_half_metre.gpkg` in the review directory.
+
+Official and implementation references support separate administrative
+ownership, district decisions and coverage checks. [Lantmäteriet administrative reference](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/kommun-lan-och-rike/) · [GEOS coverage validation](https://libgeos.org/doxygen/classgeos_1_1coverage_1_1CoverageValidator.html) · [QGIS coverage validation](https://docs.qgis.org/4.4/en/docs/user_manual/processing_algs/qgis/vectorcoverage.html)

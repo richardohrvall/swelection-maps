@@ -1,0 +1,262 @@
+---
+title: "Territorial reconciliation of the 2026 electoral geography"
+format:
+  html:
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+here::i_am("analysis/05_reconciliation_2026.qmd")
+out <- here::here("output", "reconciliation-2026")
+read <- function(name) readr::read_csv(file.path(out, paste0(name, ".csv")), show_col_types = FALSE)
+table <- function(name, columns = NULL) {
+  path <- file.path(out, paste0(name, ".csv"))
+  if (!file.exists(path)) return(invisible(NULL))
+  x <- read(name)
+  knitr::kable(if (is.null(columns)) x else x[columns], digits = 5)
+}
+figure <- function(name) {
+  path <- file.path(out, "maps", paste0(name, ".png"))
+  if (file.exists(path)) knitr::include_graphics(path)
+}
+```
+
+## What to review first
+
+The largest five district pairs account for 86.4% of summed overlap
+area. The largest 20 account for 95.3%. The 20 largest enclosed gaps
+account for 67.3% of gap area. Pair ranking counts an area separately
+each time it occurs in a different district pair. The union of the
+polygonal pair intersections gives the unique territorial footprint.
+For 2026, the two totals are 1,354,492.27 m² and 1,354,492.21 m²
+respectively. This run restores all polygon members of mixed-dimensional
+pair intersections before unioning. An earlier intermediate evidence
+export omitted some polygon members. The original measurements by
+pair and the count of 1,077 pairs are unchanged.
+
+```{r}
+read("national_cumulative_area") |>
+  dplyr::transmute(kind, top_n, cumulative_area_m2,
+    percentage_of_summed_area = round(100 * share_of_summed_area, 2),
+    unique_footprint_m2, percentage_of_unique_area = round(100 * share_of_unique_footprint, 2)) |>
+  knitr::kable(digits = 2)
+```
+
+The national categories count each anomaly once. The municipal and
+county summaries credit the full face to each participating unit.
+Their cross-boundary rows describe involvement and will double count if
+summed across units. Surface classes refer to the September 2026
+Topografi 50 mask. Areas outside mapped water can include water omitted
+from the map or features assigned a non-water class in the source.
+
+```{r}
+table("anomalies_by_water_and_location")
+```
+
+## Analytical land audit
+
+We measured the intersection of both actual `analysis_land` claimant
+geometries inside each of the 1,077 original overlap footprints.
+Ten material differences from the expected mask result received a
+second, dry-face-first overlay. This recovered one positive overlap
+missed by the initial overlay, about 45.82 m². The refined result
+finds 775 positive residual pairs, 75 above 100 m², and about 0.194
+km² of summed pair overlap inside their original footprints. The
+previously measured maximum land gain relative to any original district
+implies a bound of about 0.00000546 m² on any wholly new pair at the
+precision of that check. The count of new pairs below that bound
+was not measured.
+
+The audit carries every original enclosed void through the water
+reference. About 217,043 m² across 11,390 original voids lies outside
+mapped water after a 0.00001 m² reporting filter. There are 116 original
+voids with more than 100 m² outside the mask. Some dry parts can connect
+to space opened by water removal, so these are counts of original
+footprints rather than the number of enclosed rings after clipping.
+At 42,120 nationwide 5 km grid points and one point in each of the
+14,169 original voids, actual land coverage agreed with expected
+coverage. This point test cannot rule out small gaps between grid
+points. The largest apparent local deficit in the ten rechecks was in
+pair `O-24220100-25060203`. Neither of those claimants covered its
+4.90 m² reference-dry portion, but another land district covers about
+4.898 m². About 0.0025 m² remains uncovered after checking all local
+claimants. The attempted full country union of `analysis_land` was
+stopped for run time after the municipality and county unions were
+completed. A full wet-ring census and exhaustive measurement of
+newly uncovered dry area remain open.
+
+```{r}
+table("land_overlap_refined_summary")
+table("land_cover_point_summary")
+table("localised_uncovered_dry_area")
+```
+
+### Offshore traces
+
+All 24 sampled thin components remain in the analytical land
+candidate. Their combined area is about 108,828 m². Nearly all of that
+area intersects Topografi 50 non-water mark polygons, and the total
+outside the mark footprint is below 0.00001 m² in the overlay. About
+192 m² lies outside the independent national administrative
+footprint. The sample therefore points to the underlying classification
+or geometry of Topografi 50, with smaller discrepancies along the
+administrative extent. It provides no basis for treating every component
+as an actual island or removing it. A higher-resolution shoreline check
+is the next step.
+
+```{r}
+figure("offshore_trace")
+```
+
+### Independent land areas
+
+The SCB comparison uses the 1 January 2026 observations in
+`Areal2025` (bulk table `TAB6420_sv.zip`). Both estimates use
+projected SWEREF 99 TM. SCB's land statistics subtract water from
+administrative areas using source data at 1:10,000. The September
+candidate subtracts four mapped water classes in Topografi 50 from
+September electoral districts. Differences may reflect shoreline
+detail, narrow water, coverage extent and vintage. The comparison
+uses dissolved electoral geometries within each municipality and
+county. The national estimate sums the county unions and subtracts
+their measured cross-county pair overlaps to bracket unique coverage
+at the precision of the observed overlaps. The range is about
+409,860.29–409,860.44 km², roughly 231.1–231.2 km² above SCB's
+409,629.20 km², or about 0.056%. This is a validation comparison, with
+no area rescaling.
+[SCB Land- och vattenareal, 2025–2026](https://www.statistikdatabasen.scb.se/pxweb/sv/ssd/START__MI__MI0802/Areal2025/)
+· [SCB production methodology](https://www.scb.se/contentassets/e4f47ca7e71d4bcd94513446a092849f/mi0802_staf_2026a01_v1_20260129.pdf)
+
+```{r}
+table("scb_national_land_area_interval")
+```
+
+## Administrative evidence and the largest cases
+
+The Lantmäteriet input is the **current** product. The package timestamp
+is 11 September 2026 at 23:00 UTC. The stored versions for Heby,
+Sala, Oskarshamn and Västervik began before election day and have no
+end date in the extract. The extract does not carry an annual
+reference date. SCB's first- and second-half 2026 notices report
+no municipal or administrative changes in their corresponding
+sections. This supports using the current extract as a near-election
+reference. It does not show that the election's cartography used the
+same geometry, precision, coastline or water representation.
+[Lantmäteriet product description](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/kommun-lan-och-rike/)
+· [SCB 2026 first-half notice](https://www.scb.se/contentassets/e6949501a9bd4f6196316fa5e67fadbf/grpl26_kv1_2.pdf)
+· [SCB 2026 second-half notice](https://www.scb.se/contentassets/e6949501a9bd4f6196316fa5e67fadbf/grpl26_kv3_4.pdf)
+
+The reference supplies an exhaustive, non-overlapping municipal
+partition within the numerical allowance for **483 material
+cross-municipality overlaps** and **11,531 material cross-municipality
+voids**. Multi-junction gaps are screened out first. These counts
+identify cases with potentially useful municipal evidence. A proposed
+district assignment still needs evidence of the district's ownership.
+Both original electoral claims, a single candidate on each side and
+the adjacent geometry can support a narrow shared seam. A gap does not
+carry an original claim inside its footprint.
+
+The selected 2026 county files reproduce the same projected geometry
+as the nationwide release for all 20 reviewed districts. These county
+and national files therefore represent one electoral claim for each
+district. Selected February 2022 county archives provide context. The
+JSON files carry metre coordinates while the reader defaults to WGS84.
+The comparison assigns SWEREF 99 TM, consistent with the coordinate
+ranges and the repository's earlier import notes. This use is restricted
+to the selected case windows.
+[Valmyndigheten national and county 2026 archives](https://www.val.se/valresultat-och-statistik/statistik-och-data/radata-val-2026)
+
+- **Oskarshamn–Västervik.** The 725,470 m² overlap is wholly mapped
+  water. The current reference places about 725,467 m² in Västervik
+  and 3.5 m² in Oskarshamn. The 2022 evidence covers about 169,057 m²,
+  with claims from both sides. The 2026 national and county files
+  carry the same disputed geometry. Retain the full-extent dispute
+  for review. It contributes no material overlap in the land candidate.
+- **Heby–Sala.** The largest void is 32,189 m², of which about 21,593 m²
+  lies outside mapped water. The independent current reference places
+  almost the whole cell in Sala. The 2022 layers cover only 0.63 m²
+  of the void. Beside it, a separate 51,428 m² overlap outside mapped
+  water is almost entirely in reference Heby and is almost completely
+  covered by the studied 2022 districts. Uppsala County decision
+  8430-2025 adopts the 2026 Heby map. Its 1:250,000 annex is suitable
+  for showing the changed districts, with insufficient detail to
+  assign the Sala-side seam. The Sala district assignment remains
+  unresolved.
+  [Uppsala County decision and annex, pp. 30–37](https://www.heby.se/download/18.39bae26919afcd9641a7fb55/1765359872190/Samlingshandling%20f%C3%B6r%20Kf_2025-12-17.pdf#page=30)
+- **Mönsterås–Oskarshamn.** The 31,250 m² gap lies outside mapped
+  water. Lantmäteriet places all but about 0.13 m² in Oskarshamn.
+  The selected 2022 districts together cover the gap. This is a
+  priority for resolving the electoral district within Oskarshamn
+  using the adopted boundary annex and identified predecessor chain.
+- **Borgholm–Oskarshamn.** The 325,081 m² overlap is wholly mapped
+  water and the current reference places it in Borgholm. The
+  selected 2022 municipal district polygons provide essentially no
+  coverage there, so they cannot settle the full-extent discrepancy.
+
+```{r}
+figure("oskarshamn_vastervik")
+figure("heby_sala_gap")
+figure("heby_sala_overlap")
+figure("monsteras_oskarshamn")
+```
+
+## Conditional reconciliation candidate
+
+The local trial first checks an independent administrative partition
+and verifies that the two original 2026 claims are reproduced by
+the county files. Inside a disputed face, a uniquely supported
+municipal owner can be paired with the one original claimant from that
+municipality when the adjacent flanks agree. The operation has no
+authority to expand beyond that face. Interior rings in the nearby
+administrative reference are protected as potential enclaves. A
+previously screened fourth face is withheld for that reason. None
+of the large anomalies or gaps received an assignment.
+
+Three provisional dry-seam edits pass the stricter rules. The fourth,
+`O-03800367-03821315`, touches a reference internal ring and is withheld.
+The three edits affect
+six district records, three with measurable area changes. The national
+QA finds zero new positive overlap pairs and no material change in
+enclosed gap count or area. Identifiers, attributes, polygon components,
+ring counts and membership at all ten island anchors are preserved.
+
+```{r}
+table("reconciled_national_qa")
+table("candidate_attributes_and_change_qa")
+```
+
+## Rules for reuse
+
+1. **Automate evidence collection and screening.** Tie geometry,
+   district identifiers and administrative references to effective
+   dates. Preserve the authoritative source. Reproduce the original
+   face, compare the supporting releases, screen reference rings and
+   water classes, and record the QA assumptions and numeric tolerances.
+2. **Conditionally automate very narrow face-only edits.** Require
+   two original claims with mutually exclusive administrative
+   support, consistent flanks, and unchanged geometry outside the
+   disputed face. Add territory only when the receiving electoral
+   district has independent support. Require read-back and nationwide
+   QA before considering adoption.
+3. **Defer large or unclaimed faces.** Prioritise dry gaps and
+   overlaps by their area and effect on matching. Record which
+   effective county annex or decision would assign the district.
+   Treat earlier election boundaries and official comparability
+   assessments as context.
+
+## Reproduce the evidence
+
+Run `scripts/study_reconciliation_2026.R` and
+`scripts/preview_reconciliation_2026.R` from the repository root.
+The audit reuses the saved topology and geography review outputs.
+Save SCB's public bulk ZIP to `source-evidence/TAB6420_sv.zip` in the
+new output directory. With a phase argument, run `inventory`,
+`land_outline`, `land_pairs`, `land_points`, `land_cases`,
+`land_review`, `scb`, `cases`, or `candidate` separately.
+`land_nation` and `land_audit` enable the costly exact national union
+and complete enclosed-ring classification as a separate experiment.

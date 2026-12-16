@@ -1,0 +1,340 @@
+---
+title: "Nationwide 2026 electoral coverage reconstruction"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+#| include: false
+library(sf)
+library(dplyr)
+here::i_am("analysis/10_national_electoral_coverage_2026.qmd")
+out <- here::here(Sys.getenv("SWELECTION_NATIONAL_REVIEW", "output/national-coverage-2026/source-grid"))
+get <- function(n) readr::read_csv(file.path(out, paste0(n, ".csv")), show_col_types = FALSE,
+  col_types = readr::cols(district_code = readr::col_character(), code = readr::col_character(),
+    assigned_id = readr::col_character(), national_owner = readr::col_character(),
+    pilot_district = readr::col_character()))
+geo <- function(n) st_read(file.path(out, "analytical_2026.gpkg"), n, quiet = TRUE)
+show <- function(x, digits = 4) knitr::kable(x, digits = digits, format.args = list(big.mark = ","))
+fmt <- function(x, digits = 0) format(round(x, digits), big.mark = ",", scientific = FALSE)
+f <- geo("reconstruction_areas")
+```
+
+## Recommended review candidate
+
+The source-grid candidate has all 6,312 districts with their source
+attributes, valid polygons, zero measured overlaps and a passing QGIS
+exact-edge check. All 6,312 original district representative points
+retain their original code. Use the candidate for analytical review
+alongside the official source and the uncertainty layer. Keep the
+domain review footprints and consequential estimated territories visible
+when assessing adoption.
+
+The reconstructed network contains 216 explicitly unassigned faces
+totalling 5.92 m² and has zero measured technical gaps when those
+faces are included in the area accounting. Independently assembling
+the unsnapped source domain identifies another 1,633 m² outside the
+network. The seven difference components are included in
+`unassigned_domain_review` as class D. The two largest intersect
+the dry voids G-10752 and G-09816 and cover about 1,141 m² and
+407 m². An alternative that included the dry-void lines in the network
+removed the first discrepancy and reduced the independent area
+difference to about 523 m². A QGIS edge flag remained on that alternative,
+so the source-grid candidate remains the recommended, fully edge-tested
+version. The network domain and the independent source domain can thus
+be inspected separately.
+
+The district-to-district comparison with the valid baseline measures
+approximately 1.52 km² of total symmetric difference across districts.
+The largest net area change is about 0.726 km² and primarily concerns
+the Oskarshamn–Västervik mapped-water overlap. The largest estimated
+local distance is about 1,977 m on a narrow 3.70 m² face. Its class D
+record calls for review because of the distance and shape, despite the
+small added area. The conservative profile withholds this estimate.
+Comparing removed area directly with the original overlapping polygons
+left 1,626 m² of singly claimed source area outside its original owner
+across the country, with a maximum of 7.31 m² in any one district.
+This measure includes micro-scale changes along long boundaries at
+the chosen numerical precision. One detached 19.58 m² component
+changed district ownership. Another district had already claimed
+the entire component in the source, and the analytical coverage
+still includes its footprint.
+
+## Electoral coverage and date
+
+The 13 September 2026 baseline is the nationwide Valmyndigheten
+district layer in SWEREF 99 TM. The explicit domain is the union of
+those polygons plus previously diagnosed nationally enclosed voids with
+no mapped surface water and no nested source district. This keeps the
+original water extent where the source claims it, including electoral
+territory outside the municipal reference. Mixed and water voids are
+available in their own exclusion layer. Exterior reference-only
+polygons were screened separately because coastline and electoral
+extent can differ, even on land.
+
+The Lantmäteriet current municipality extract has a layer timestamp of
+11 September 2026 UTC. Its municipality polygons previously passed
+nationwide edge and country-closure checks. The archived 2022 county
+geometries supply historical footprints. One-to-one usable links
+from the final 2022–2026 parliamentary comparison provide historical
+candidates. Their role concerns electoral result comparability. A link
+supports a geometric inference only when the old polygon itself supports
+the face. [Administrative reference assessment](../../municipal-coverage-2026/08_municipal_electoral_coverage_2026.html)
+
+## Assignment and authority
+
+The workflow snap-rounds a shared network from all district and
+municipality lines at 0.0001220703125 m and polygonises it once.
+The grid has an exact binary representation. Area overlay checks every
+source claim for faces of at least one square metre. A buffer of two
+grid cells checks whether differences along a long edge remain within
+that coordinate neighbourhood. The workflow preserves original single
+claims that pass these checks.
+Coverage union then dissolves the assigned faces without independently
+tracing either district's side of a shared edge. A single national
+network also carries edges across county and municipality borders.
+For tiny polygons below 0.001 m² the classifier checks the actual
+overlaid area as well as a point in the face. The operational domain
+is compared to an independently dissolved baseline and dry-gap union,
+which tests for both missing and newly included areas.
+
+In an ambiguous face, the assignment prioritises the only local
+candidate in the independently supported municipality. With several
+eligible candidates, a linked 2022 predecessor covering at least 95%
+of the face can decide it when no other candidate's predecessor covers
+more than 5%. The next criterion is the longest exactly shared boundary
+with a singly claimed neighbour. Relative length ties within one
+ten-billionth of the maximum edge are also subject to a 1 µm tolerance.
+The last criterion is minimum point-to-source distance among tied
+candidates. Distance ties within 1 µm, or 0.01 µm for faces smaller than
+0.01 m², leave the face explicitly unallocated. Candidate ordering
+plays no role in selecting an owner.
+
+| Class | Evidential basis |
+|---|---|
+| A | Independently verified correction supported by a relevant adopted electoral boundary or equivalent direct evidence. |
+| B | Strong administrative and geographic evidence supports a district estimate. |
+| C | Reproducible inference from historical geometry, shared edges or local geometry. |
+| D | Unallocated or conflicting evidence, or materially consequential displacement. |
+
+Every assignment in classes B, C and D is an estimate or a documented
+unknown. The 10 m review screen identifies cases to examine in relation
+to the area and evidence. It leaves them visible in the permissive
+analytical geometry when an assignment was supportable. The model
+records alternate candidates rather than probabilities. Stored face
+identifiers use the event date and a hash of the network-face geometry.
+Within an unchanged network build they are reproducible. A later source
+edition or geometry engine can change the subdivision and its hashes.
+
+## Readback and analytical checks
+
+```{r}
+qa <- get("national_qa")
+show(tibble(measure = names(qa), value = unlist(lapply(qa, as.character))))
+qgis <- jsonlite::read_json(file.path(out, "qgis_coverage.json"))
+show(tibble(exact_qgis_coverage_pass = qgis$results$IS_VALID,
+  qgis_flagged_features = sum(!st_is_empty(st_read(file.path(out, "qgis_invalid_edges.gpkg"), quiet = TRUE)))))
+show(get("single_claim_area_check"))
+show(st_drop_geometry(f) |> summarise(faces = n(), area_m2 = sum(area_m2),
+  review = sum(review_required), unassigned = sum(is.na(assigned_id)), .by = evidence_class))
+show(get("conservative_qa"))
+show(get("build_metadata"))
+```
+
+The district totals use projected area in EPSG:3006. The area floor
+for headline overlap counts is 1 mm², supplemented by an unthresholded
+check and a 1 m² count. QGIS exact-edge validation uses zero gap width
+and checks matching edges independently of the domain overlay. Holes
+can be topologically valid, so the domain accounting test has a separate
+purpose. [QGIS validation](https://docs.qgis.org/4.4/en/docs/user_manual/processing_algs/qgis/vectorcoverage.html#validate-coverage)
+
+The rejected exact-coordinate assembly contained faces that crossed
+original single-claim source interiors. A point on such a face
+identified one district, even when substantial parts of the face
+belonged to other districts. The largest district transfer was about
+1,739 km². A later edge-only correction of that trial passed exact QGIS
+validation with the same wrong district ownership. The source-grid
+reconstruction restarts from the official source lines and verifies
+territorial membership by area. Keep both gates when applying this
+method to earlier elections.
+[Rejected trial record](../recommended/REJECTED.md)
+
+```{r}
+show(get("point_validation") |> summarise(points = n(), no_strict_hit = sum(strict_n == 0),
+  multiple_strict_hits = sum(strict_n > 1), multiple_closed_hits = sum(closed_n > 1),
+  wrong_expected_unique_code = sum(!expected_unique_code, na.rm = TRUE),
+  .by = c(category, variant)))
+show(get("overlay_validation") |> summarise(windows = n(), max_duplicate_m2 = max(duplicate_m2),
+  max_uncovered_m2 = max(uncovered_m2), .by = variant))
+show(get("electoral_aggregation") |> summarise(units = n(), districts = sum(districts),
+  max_abs_accounting_residual_m2 = max(abs(overlap_or_numerical_residual_m2)), .by = level))
+```
+
+For unique interior hits, carry the uncertainty class into downstream
+point joins. For exact shared-boundary hits, return every district code.
+Interiors that are covered by more than one district indicate a
+different failure mode. Add explicitly unassigned surface as a separate
+category when conserving area in overlays or interpolation.
+
+District land areas start from the baseline clipped with the common
+unthresholded Topografi 50 cached on 8 September 2026 and apply the
+land portion of the measured added and removed areas. The calculation
+screens changes below 1 mm² for water, so it is an area-accounting
+estimate at that scale. The full land geometry can be generated with
+the same mask. Discrete whole-boundary Hausdorff distances are measured
+on districts with at least 0.01 m² symmetric difference and are reported
+separately from face-vertex displacement.
+
+```{r}
+if (file.exists(file.path(out, "district_quality_verified.csv"))) {
+show(get("district_quality_verified") |> summarise(districts = n(),
+  symmetric_difference_m2 = sum(symmetric_difference_m2),
+  maximum_added_m2 = max(added_m2), maximum_removed_m2 = max(removed_m2),
+  originally_uncontested_loss_m2 = sum(originally_uncontested_loss_m2),
+  maximum_boundary_distance_m = max(boundary_hausdorff_m, na.rm = TRUE),
+  original_components_without_material_match = sum(lost_source_components),
+  gained_components = sum(added_components)))
+} else {
+show(get("district_ledger_quality") |> summarise(districts = n(),
+  symmetric_difference_m2 = sum(symmetric_difference_m2),
+  maximum_added_m2 = max(added_m2), maximum_removed_m2 = max(removed_m2),
+  maximum_face_movement_m = max(maximum_face_movement_m, na.rm = TRUE),
+  original_components_without_material_match = sum(unmatched_source_components)))
+}
+if (file.exists(file.path(out, "island_anchors.csv"))) show(get("island_anchors"))
+if (file.exists(file.path(out, "unmatched_source_component_evidence.csv"))) {
+  show(get("unmatched_source_component_evidence") |>
+    select(component_m2, also_claimed_by_other_source_district_m2,
+           now_covered_by_other_analytical_district_m2))
+}
+```
+
+## Largest disputes and representative maps
+
+```{r}
+show(head(get("priority_review") |> select(area_rank, area_m2, original_ids,
+  candidate_ids, assigned_id, evidence_class, water_context, sampled_displacement_m, topic), 15))
+show(get("pilot_assignments_above_10m"))
+show(get("exterior_review_summary"))
+```
+
+In the previous pilot, the largest boundary difference of 98.8 m was
+in Sala district `19810106`. The two large overlap faces in that case
+covered about 42,090 and 4,424 m². Lantmäteriet supports Heby municipal
+ownership, and the sampled distances from affected vertices to
+remaining territory of the losing district were about 78 and 59 m.
+These cases need the two adopted electoral boundaries for verification.
+The approximately 2,117 m² Heby–Sala gap was just above the review
+screen and has administrative support. Two Eskilstuna estimates of
+about 476 and 558 m² relied on 2022 geometry. Those cases merit a check
+for genuine district changes. The Karlstad footprint was about
+0.004 m² even though the sampled displacement reached about 35 m.
+An elongated micrometre-scale face can produce such a result when its
+end is far from the receiving geometry. Rank it separately from large
+transfers. The table links these six original pilot faces to the
+largest corresponding nationwide reconstruction faces.
+
+- **Oskarshamn and Västervik.** About 725,538 m² of the cross-municipal
+  dispute is assigned to Västervik, nearly all on mapped water. The
+  largest atoms are class D because of their displacement, even though
+  the administrative evidence consistently supports Västervik.
+- **Heby and Sala.** The 42,090 m² overlap is estimated as Heby
+  territory. The separate 32,189 m² mixed-surface void is marked as a
+  domain exclusion. Electoral annexes for both sides remain relevant.
+- **Mönsterås and Oskarshamn.** A roughly 42,421 m² water overlap is
+  assigned to Mönsterås under the municipal-ownership rule. The dry
+  overlap and void faces must be examined separately. The review
+  inventory includes the candidate codes and the separate water screen.
+
+```{r}
+#| label: figs-locations
+#| fig-width: 9
+#| fig-height: 4.1
+prod <- here::here("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg")
+baseline <- st_read(prod, "analysis", quiet = TRUE)
+national <- geo("analysis")
+ref <- st_read(here::here("data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg"),
+               "kommun", quiet = TRUE)
+draw <- function(feature, title, zoom_m = NULL) {
+  focus <- if (is.null(zoom_m)) feature else st_point_on_surface(st_geometry(feature))
+  margin <- if (is.null(zoom_m)) 100 else zoom_m
+  box <- st_bbox(focus) + c(-margin, -margin, margin, margin)
+  bounds <- st_as_sfc(box)
+  near <- function(z) z[lengths(st_intersects(z, bounds)) > 0L, ]
+  pair <- bind_rows(mutate(near(baseline), version = "Baseline"),
+                    mutate(near(national), version = "Reconstruction"))
+  ggplot2::ggplot() +
+    ggplot2::geom_sf(data = pair, ggplot2::aes(fill = Valdistriktskod), colour = "#48484b",
+                     linewidth = .2, alpha = .6) +
+    ggplot2::geom_sf(data = near(ref), fill = NA, colour = "#174887", linewidth = .35) +
+    ggplot2::geom_sf(data = feature, fill = "#f4a641", colour = "#a23b00", alpha = .38, linewidth = .4) +
+    ggplot2::facet_wrap(ggplot2::vars(version), nrow = 1) +
+    ggplot2::coord_sf(xlim = unname(box[c("xmin", "xmax")]), ylim = unname(box[c("ymin", "ymax")]),
+                     datum = NA, expand = FALSE) +
+    ggplot2::labs(title = title, fill = "District",
+      caption = paste(fmt(feature$area_m2), "m² total dispute · blue administrative boundary · orange footprint",
+        if (!is.null(zoom_m)) paste("·", 2 * zoom_m, "m wide per panel"))) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(legend.position = "bottom")
+}
+priority <- head(f[order(-f$area_m2), ], 1)
+print(draw(priority, "Oskarshamn and Västervik", zoom_m = 250))
+heby <- f[grepl("0331", f$original_ids) & grepl("1981", f$original_ids), ]
+if (nrow(heby)) print(draw(head(heby[order(-heby$area_m2), ], 1), "Heby and Sala"))
+mixed <- geo("excluded_enclosed_water_or_nested")
+mot <- mixed[grepl("0861", mixed$touching_ids) & grepl("0882", mixed$touching_ids), ]
+if (nrow(mot)) print(draw(head(mot[order(-mot$area_m2), ], 1), "Mönsterås and Oskarshamn"))
+```
+
+The ranked list covers material locations where adopted map annexes,
+especially for Heby–Sala and the two Kalmar County cases, could change
+the district assessment. No property or population estimate is attached
+to these disputed areas. The spatial uncertainty layer supplies the
+joinable footprints for an authorised analyst with such data.
+[Open questions](../../../docs/open_questions.md)
+
+## Reproducibility and subsequent elections
+
+Run the build and independent validations from the repository root.
+Use a fresh output directory and retain the checkpoints for the
+conservative derivative. The GeoPackage is the analytical layer and
+its reconstruction ledger. The nationwide geometry, constituent
+layers and decision data can be reviewed without changing the existing
+production profile.
+
+```bash
+Rscript scripts/build_national_coverage_2026.R <output> all 0.0001220703125
+Rscript scripts/check_national_coverage_2026.R <output>
+Rscript scripts/assess_national_coverage_2026.R <output>
+Rscript scripts/document_domain_residuals_2026.R <output>
+Rscript scripts/derive_national_coverage_profile.R <output> conservative <new.gpkg>
+Rscript scripts/derive_national_coverage_profile.R <output> analysis_land <new-land.gpkg>
+```
+
+Validate `analysis` from the written GeoPackage with QGIS
+`native:coveragevalidate`, `GAP_WIDTH=0`. Use the source checksum,
+election date, ballot compatibility and administrative vintage to
+identify each historical input. The reconstruction functions take
+standardised geometry and official district identifiers after import.
+Historical code changes and ballot-specific data require separate inputs.
+For longitudinal reconciliation, compare source lines first, link their
+repair footprints, compare full and common-water-mask areas, then
+decide whether the geometry itself supports continuity. Reusing the
+same proven shared line across years should be a separate, versioned
+decision with its own QA. Cartographic generalisation can subsequently
+operate on the shared coverage edges, with separate scale-specific
+checks for displacement and topology.
+
+[Analytical geography and uncertainty](analytical_2026.gpkg) ·
+[District quality and direct source-area checks](district_quality_verified.csv) ·
+[District quality and land accounting](district_ledger_quality.csv) ·
+[Nationwide QA](national_qa.csv) · [Priority cases](priority_review.csv) ·
+[Unassigned independent-domain review areas](unassigned_domain_review.csv) ·
+[Input checksums](inputs.csv) · [Official source checksums and vintages](source_provenance.csv) ·
+[Data dictionary](../../../docs/national_coverage_data.md)

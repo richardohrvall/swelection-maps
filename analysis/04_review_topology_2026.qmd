@@ -1,0 +1,260 @@
+---
+title: "Topology repair review for the 2026 election districts"
+format:
+  html:
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+here::i_am("analysis/04_review_topology_2026.qmd")
+out <- here::here("output", "topology-2026")
+table <- function(file) {
+  path <- file.path(out, file)
+  if (file.exists(path)) knitr::kable(readr::read_csv(path, show_col_types = FALSE), digits = 4)
+}
+figure <- function(name) {
+  path <- file.path(out, "maps", paste0(name, ".png"))
+  if (file.exists(path)) knitr::include_graphics(path)
+}
+```
+
+## What the overlap and void counts mean
+
+The previous count of 95 applied a strict threshold of 100 m² to the
+same set of 1,077 unique district pairs with positive intersection area.
+There were 982 positive pairs at or below the threshold. Point and line
+contacts contribute zero area. Summed pair areas can count a three-way
+overlap more than once, so the candidate comparison also reports the
+union of all pair intersections. One overlapping pair touches a
+validity-repaired district. The other pairs use unchanged valid source
+geometry.
+
+The earlier void audit first dissolved districts by county code for
+efficiency and then dissolved all counties together at the national
+level. It extracted each interior ring of every polygon in that
+national union, constructed a polygon from the ring, subtracted any
+separate electoral coverage inside it and measured the remainder. The
+new run applies the same method and checks for nested holes. For future
+releases, it subtracts the exterior shells of nested covered components
+from their parent ring and accounts for the nested components' own holes
+separately. This avoids counting the same uncovered area twice.
+
+The 2026 baseline has 14,169 rings, all with positive area, and no
+disconnected electoral component inside those nationwide rings. An
+individual district hole filled by another district disappears from
+the national complement when both districts are dissolved. Open
+discontinuities reaching the exterior of the national footprint sit
+outside this void count. The municipality and county comparisons help
+identify such discontinuities, alongside differences in source extent
+and geometry.
+
+```{r}
+table("count_reconciliation.csv")
+```
+
+## Nationwide anomaly evidence
+
+The evidence tables retain each overlap pair or enclosed void. They
+measure geometric contact with districts, the ratio to each associated
+district's area, compactness (4πA/P²), the width of the minimum
+convex strip, and an effective strip width (2A/P). Shapes with
+multiple parts can span more than one local feature, so a width or
+compactness value screens cases for review. It does not decide whether
+a feature is legitimate. Void contacts include point touches.
+
+Distance is the minimum distance from the whole anomaly to a
+Lantmäteriet municipal boundary segment. A zero value means they
+intersect. The 2026 Topografi 50 reference supplies the intersected
+surface-water area and share. An unmapped surface can be land or water
+omitted by the reference. Municipality and county labels for overlaps
+come from the original district records. Void labels come from the
+districts they touch. Sliver-like shapes, short distances to a boundary
+and water context support hypotheses about cause. They do not authenticate
+the disputed borders.
+[Lantmäteriet municipality, county and national boundaries](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/kommun-lan-och-rike/)
+· [Topografi 50 land and water themes](https://geotorget.lantmateriet.se/dokumentation/GEODOK/76/latest/informationsinnehall/tema-mark.html)
+
+```{r}
+figure("national_anomalies")
+figure("area_distribution")
+```
+
+## Experimental rules and safeguards
+
+The precision trials round corresponding input coordinates in
+SWEREF 99 TM to grids of 0.01 and 0.1 m. These are numerical sensitivity
+tests on the projected coordinate representation. They carry no claim
+about legal boundary accuracy. A district keeps its baseline geometry
+if rounding would make it invalid, empty or change its component/ring
+structure. The corresponding-vertex displacement provides an upper
+bound on the matched boundary segments. The guards keep the district
+whole and leave mixed precision where a proposal is reverted.
+
+The local trial tests two rules on the unrounded analytical copy.
+
+1. **Cross-municipal face.** Screen for a disputed overlap from 0.000001 to
+   100 m², within 0.1 m of a reference municipal boundary, at most
+   0.1 m wide and without mapped water. Require exactly two original
+   districts, mutually consistent independent municipal footprints,
+   at least 90% agreement in each undisputed 0.25 m flank, and agreement
+   between the joint original and edited footprints to within the
+   stated numerical test. Verify geometry validity and component
+   and ring retention. All applied edits remain provisional.
+2. **Single-district enclosed seam.** Screen for a gap from 0.000001 to 1 m² and
+   0.01 m wide, more than 1 m from the reference municipal boundary,
+   without mapped water or nested electoral coverage. Require one
+   district to enclose essentially the whole ring and the corresponding
+   reference municipality to cover it. Permit the disappearance of
+   exactly that one ring while preserving all polygon components.
+   The water mask alone cannot verify whether a void is intentional.
+
+The overlap partition permits at most the lesser of 0.01% of the
+disputed face or 0.00001 m² of reference disagreement. The final seam
+and union read-back check uses a 0.00001 m² numerical allowance.
+For the single-district trial the unmatched ring length may be at most
+0.001% of its perimeter and the unmatched area at most 0.001% of its
+area. These allowances handle floating-point overlay residue in the
+tests. They are separate from the 100 m² reporting threshold and the
+exploratory width cutoffs. The rules defer all competing proposals
+for a district. The logs record each screened face, affected
+districts, geometric areas and the reason for editing or deferral.
+
+Polygonisation stress tests node the original boundaries and repeat
+on linework snapped within 0.1 m for the largest within-municipality
+and cross-municipality cases. They classify polygonised faces by
+original claims and preserve ambiguous faces for review. At national
+scale, GEOS coverage cleaning should be investigated as a geometry
+operation inside adjudicated windows. Default overlap merge strategies
+use a geometric rule or an index to choose an owner. Coverage validation
+also checks that shared edges have matching segments, a condition
+beyond the overlap and enclosed-gap counts here.
+[GEOS coverage validation](https://libgeos.org/doxygen/classgeos_1_1coverage_1_1CoveragePolygonValidator.html)
+· [GEOS coverage cleaning](https://libgeos.org/doxygen/classgeos_1_1coverage_1_1CoverageCleaner.html)
+
+## Candidate QA and performance
+
+The local trial changed eight district records across four provisional
+cross-municipal face decisions. Five records have measurable area
+changes at 0.000001 m² or above. Two treated pairs cease to overlap.
+The other two retain positive intersections below 0.000001 m². No
+new positive pairs or gap fills were found. The summed pair overlap
+falls by 3.263 m², and the maximum measured boundary displacement is
+0.0503 m. The largest overlap and the largest enclosed void remain
+unresolved. The latter is `G-09948`, a mixed-water void of 32,189 m²
+between Heby and Sala.
+
+The nationwide grids reduce the number of positive pairs but introduce
+109 and 222 new pairs at 1 cm and 10 cm respectively. Both increase the
+overlap footprint and total enclosed void area and increase the
+aggregate discrepancy against both administrative levels. They are
+unsuitable as blanket production repairs.
+
+All four layers retain the original 7,026 polygon components and 678
+district interior rings. District membership is unchanged at the ten
+island anchors. The independent reference supplied 620 rings almost
+entirely occupied by a different municipality. These are geometric
+enclave candidates, with possible small reference artifacts. In those
+rings the largest change in matching electoral area was about 36 m²
+with the 1 cm grid, 375 m² with the 10 cm grid and below 0.000001 m²
+with the local trial.
+
+```{r}
+candidate_path <- file.path(out, "candidate_comparison.csv")
+if (file.exists(candidate_path)) {
+  readr::read_csv(candidate_path, show_col_types = FALSE) |>
+    dplyr::select(candidate, positive_overlap_pairs, pairs_above_100m2,
+                  pair_overlap_m2, positive_enclosed_voids, enclosed_void_m2,
+                  district_symmetric_difference_m2) |>
+    knitr::kable(digits = 3)
+}
+table("overlap_pair_transition_summary.csv")
+table("administrative_reference_summary.csv")
+table("processing_times.csv")
+```
+
+The candidate tests compare all 6,312 rows with production. They
+measure feature-level symmetric differences and area changes, components,
+rings and coordinate displacement. The local scenario also records
+discrete boundary Hausdorff distance on edited features. A removed
+interior ring can dominate that distance even when the exterior stays
+fixed. The reference checks compare the dissolved electoral area with
+the matching independent administrative area in both directions.
+Municipal or county totals sum per-unit discrepancies, so they can
+count the same territorial mismatch in more than one unit. The tests
+record reference municipal holes substantially occupied by another
+reference municipality separately.
+
+```{r}
+enclave_path <- file.path(out, "reference_enclaves.csv")
+if (file.exists(enclave_path)) {
+  readr::read_csv(enclave_path, show_col_types = FALSE) |>
+    dplyr::slice_max(reference_ring_m2, n = 8, with_ties = FALSE) |>
+    knitr::kable(digits = 4, caption = "Eight largest reference enclave candidates")
+}
+table("snap_polygonisation_trials.csv")
+```
+
+```{r}
+figure("largest_overlap_before_after")
+figure("largest_gap_before_after")
+figure("narrow_seam_before_after")
+```
+
+## Recommended production workflow
+
+1. **Apply demonstrably territory-preserving changes automatically.**
+   Normalize CRS and preserve election-specific keys. Retain the
+   existing selective validity repair. Jointly node and align shared
+   linework where the original coverages are equivalent and a
+   read-back check verifies ownership and footprint. Use a numerical
+   tolerance rooted in source coordinate precision and overlay test
+   reproducibility, rather than adopting the reporting threshold.
+2. **Review narrow inferred seams individually until the rule is
+   independently verified.** Rank cases by affected area relative to
+   the neighbouring districts, width, wetness, and proximity to
+   municipal boundaries. A local change must preserve islands,
+   disconnected parts and legitimate holes, leave the joint outside
+   boundary intact except for the approved change, and create zero
+   new overlaps or uncovered territory beyond the documented numerical
+   allowance. Combine approved faces with noded shared edges and audit
+   the complete coverage again. Preserve unresolved faces as explicit
+   exceptions.
+3. **Require source evidence to assign larger or ambiguous faces.**
+   Retrieve the 2026 county decisions and adopted GIS map annexes,
+   anchored to their effective dates, and the municipal boundary
+   vintage used in those decisions. Check the original county
+   geometry releases and water/territorial-boundary coverage where
+   relevant. A release must expose unresolved defects and distinguish
+   independently verified assignments from provisional trials.
+   [Valmyndigheten guidance on county decisions](https://valcentralen.val.se/lansstyrelse/valgeografi-for-lansstyrelser/besluta-om-ny-valdistriktsindelning)
+
+For earlier elections, source-specific import comes first. The same
+functions accept canonical district, municipality and county fields.
+Use contemporary boundaries and identifiers for those elections, check
+the precision before selecting numerical tolerances, and record the
+water-reference vintage without treating it as historical authority.
+Identifier joins or official comparability classifications alone do
+not validate historical topology.
+
+## Reproduce the study
+
+From the repository root, use `sf`, `geos`, `dplyr`, `readr`,
+`DBI`, `RSQLite`, `openssl`, `jsonlite`, `ggplot2`, `patchwork` and
+`ragg`. Reuse the read-only Topografi 50 cache and the existing 2026
+geography diagnostics documented in the geography profile review.
+Use a new output directory to keep old evidence intact.
+
+```sh
+Rscript scripts/study_topology_2026.R
+Rscript scripts/preview_topology_2026.R
+quarto render analysis/04_review_topology_2026.qmd --output-dir ../output/topology-2026
+```
+
+The study script also accepts a target directory and the individual phases
+`baseline`, `grid_1cm`, `grid_10cm`, `evidence`, `local` and `report`.
+The generated build metadata records the source fingerprint and engines.

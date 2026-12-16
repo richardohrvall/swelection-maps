@@ -1,0 +1,318 @@
+---
+title: "2026 production review and 2022–2026 geographic pilot"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+#| include: false
+library(sf)
+library(dplyr)
+library(ggplot2)
+here::i_am("analysis/11_final_review_and_longitudinal_pilot.qmd")
+out <- here::here("output/final-review-2026")
+dir22 <- Sys.getenv("SWELECTION_LONG_PILOT", "pilot-joint")
+get <- function(dir, name) readr::read_csv(file.path(out, dir, paste0(name, ".csv")),
+  col_types = readr::cols(district_code = readr::col_character(), candidate = readr::col_character(),
+    to_code = readr::col_character(), from_code = readr::col_character(),
+    assigned_id = readr::col_character()), show_col_types = FALSE)
+show <- function(x, digits = 3) knitr::kable(x, digits = digits, format.args = list(big.mark = ","))
+qa22 <- get(dir22, "pilot_qa_2022")
+qa26 <- get("review-2026", "review_qa")
+qgis <- function(d, name = "qgis_coverage") {
+  jsonlite::read_json(file.path(out, d, paste0(name, ".json")))$results$IS_VALID
+}
+m2 <- function(z, digits = 0) format(round(z, digits), big.mark = ",", scientific = FALSE)
+```
+
+## 2026 production decision
+
+The nationwide source-grid candidate is ready for production review as
+the full-extent analytical profile. Its existing GeoPackage is the
+deliverable. Repeat QGIS read-back passed with all 6,312 districts,
+zero invalid or empty polygons and zero measured overlaps.
+All 6,312 baseline representative points retained their district
+code. The primary profile should carry both spatial uncertainty layers
+into downstream processing. Use the conservative derivative when
+withholding contested assignments is appropriate.
+[Analytical candidate and its reconstruction ledger](../national-coverage-2026/source-grid/analytical_2026.gpkg) ·
+[Primary read-back QA](review-2026/review_qa.csv) ·
+[Conservative read-back QA](../national-coverage-2026/source-grid/conservative_delivery_check.csv)
+
+```{r}
+show(qa26 |> select(districts, official_ids, official_attributes, invalid, empty, overlapping_pairs,
+  intentionally_unassigned, intentionally_unassigned_m2, technical_uncovered_network_m2,
+  unassigned_independent_domain_m2))
+```
+
+The saved graph contains 216 unassigned faces and covers 5.92 m² of
+explicit uncertainty. Nine faces exceeded the 0.1 m² screen for the
+micro-assignment rule. The strongest candidate across all 216 faces
+had at most 50% shared perimeter support. The rule requires a clear
+winner with at least 95% support and also requires the
+chosen geometry to lie within two source grid cells and uses only
+previous non-review assignments as neighbours. These screens are
+criteria for this targeted second pass. All 216 remain unassigned.
+There is zero technical uncovered area *inside* the network after
+including the unassigned faces. [Per-face decisions](review-2026/unassigned_face_decisions.csv)
+
+The independent unsnapped domain adds 1,633.00 m² of review territory.
+Overlay against the original district polygons attributes about
+0.06 m² to source territory omitted from the network and 1,555.08 m²
+to proposed dry-gap additions. The remaining 77.86 m² coincides
+mainly with water or mixed-surface voids. Source-domain composition
+and very narrow linework also affect that measurement. Carry the seven
+footprints as domain-review uncertainty. Keep this accounting
+separate from loss of single-claim area *within individual districts*,
+which the prior audit measured with a different overlay.
+[Independent domain accounting](review-2026/independent_domain_accounting.csv)
+
+```{r}
+show(get("review-2026", "independent_domain_accounting") |>
+  select(source_gap_ids, area_m2, omitted_source_territory_m2, proposed_dry_addition_m2, residual_or_numerical_m2))
+```
+
+- **Arboga G-10752.** The 1,141 m² dry void is almost equally supported
+  by Ladubacksgärdena–N Skogen and Prästgärdet by local edge contact.
+  The archived 2022 geometry supports the first district over
+  approximately 1,120 m² of the footprint. A comparison build
+  assigned the full void to that district and retained an exact
+  QGIS edge flag elsewhere. This is a material estimate for review.
+- **Eskilstuna G-09816.** Hällberga and Ärla each have about 1,551 m
+  of edge within 1 cm of the void boundary. Hällberga's linked 2022
+  predecessor covers about 406.52 m² of the 406.59 m² dry void.
+  That is useful corroboration for a local review. The case is
+  still unallocated in both tested nationwide domains.
+- **Heby and Sala.** The 42,090 m² overlap and 32,189 m² mixed-surface
+  void remain separate. The void includes about 10,596 m² of mapped
+  water. The district annex evidence is insufficient to fix the
+  local boundary. A municipality reference supports ownership
+  at municipality level.
+- **Kalmar County coast.** The class D Oskarshamn–Västervik
+  footprints within the conservative withheld area cover about
+  0.686 km² of mapped water. Further faces are represented in the
+  full ledger. The Mönsterås–Oskarshamn withheld case instead contains
+  about 0.034 km² outside mapped water and merits separate review.
+  [Targeted candidate evidence](review-2026/priority_gap_candidate_evidence.csv) ·
+  [Previous coastal and Heby–Sala maps](../national-coverage-2026/source-grid/10_national_electoral_coverage_2026.html)
+
+## Territorial uncertainty and priorities
+
+```{r}
+show(get("review-2026", "conservative_scope"))
+show(get("review-2026", "conservative_evidence_classes_checked"))
+show(get("review-2026", "all_evidence_classes_checked"))
+show(get("review-2026", "uncertainty_distributions") |> filter(probability %in% c(.5, .9, .95, .99, 1)))
+```
+
+Counts of districts and municipalities include assigned, original
+and candidate codes. Land is area outside the common mapped-water
+mask. The displacement measure is sampled from face vertices,
+and is missing for unassigned territory. The maximum is sensitive
+to very long narrow faces. Evidence classes describe support for
+review and carry no probability interpretation.
+
+The built-up screen intersects Topografi 50 closed, high and low
+built-up surfaces separately from commercial and industrial land.
+It covers the withheld faces with at least 0.1 m² of unmasked area.
+There are no resident counts, current addresses or affected property
+counts in the output. The largest mapped housing intersection is
+approximately 129 m² in Västerås. Another 19.58 m² footprint was
+claimed in full by two districts in the source and still exists
+in the analytical geometry. The district ownership change warrants
+checking against local evidence. [Topografi 50 mark classes](https://geotorget.lantmateriet.se/dokumentation/GEODOK/76/latest/informationsinnehall/tema-mark.html)
+
+```{r}
+rank <- get("review-2026", "ranked_uncertainty")
+show(rank |> filter(built_up_housing_m2 > 0) |> slice_max(built_up_housing_m2, n = 8) |>
+  select(assigned_id, original_ids, area_m2, built_up_housing_m2, sampled_displacement_m))
+show(get("review-2026", "district_absolute_change") |>
+  select(district_code, added_m2, removed_m2, review_net_change_m2, review_net_change_relative) |> head(8))
+show(get("review-2026", "district_relative_change") |>
+  select(district_code, added_m2, removed_m2, review_net_change_m2, review_net_change_relative) |> head(8))
+```
+
+[Ranked spatial uncertainty](review-2026/ranked_uncertainty.csv) ·
+[All review geometry](review-2026/review_2026.gpkg) ·
+[Absolute district changes](review-2026/district_absolute_change.csv) ·
+[Relative district changes](review-2026/district_relative_change.csv)
+
+```{r}
+#| label: fig-review-sites
+#| fig-width: 9
+#| fig-height: 4.8
+r <- file.path(out, "review-2026", "review_2026.gpkg")
+review <- st_read(r, "independent_domain_review", quiet = TRUE)
+withheld <- st_read(r, "conservative_review_faces", quiet = TRUE)
+before <- st_read(here::here("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"),
+                  "analysis", quiet = TRUE)
+after <- st_read(here::here("output/national-coverage-2026/source-grid/analytical_2026.gpkg"),
+                 "analysis", quiet = TRUE)
+draw <- function(f, title, pad = 70) {
+  box <- st_bbox(f) + c(-pad, -pad, pad, pad)
+  bounds <- st_as_sfc(box)
+  near <- function(x) x[lengths(st_intersects(x, bounds)) > 0, ]
+  z <- bind_rows(mutate(near(before), edition = "Source"), mutate(near(after), edition = "Analysis"))
+  ggplot() +
+    geom_sf(data = z, aes(fill = Valdistriktskod), alpha = .58, colour = "#435162", linewidth = .25) +
+    geom_sf(data = f, fill = "#ffd083", colour = "#9c3d00", alpha = .5, linewidth = .5) +
+    facet_wrap(vars(edition), nrow = 1) +
+    coord_sf(xlim = unname(box[c("xmin","xmax")]), ylim = unname(box[c("ymin","ymax")]),
+             datum = NA, expand = FALSE) +
+    labs(title = title, fill = "District", caption = "Orange identifies the same review footprint in both panels.") +
+    theme_minimal() + theme(legend.position = "bottom")
+}
+print(draw(review[review$source_gap_ids == "G-10752", ], "Arboga · G-10752"))
+print(draw(review[review$source_gap_ids == "G-09816", ], "Eskilstuna · G-09816"))
+print(draw(withheld[which.max(withheld$built_up_housing_m2), ], "Västerås · largest mapped housing intersection"))
+```
+
+## Limited 2022 pilot
+
+The pilot covers Eskilstuna's urban changes, Oskarshamn's coast and
+Arboga's interface with Eskilstuna. It uses the official archived
+county files in the prescribed SWEREF 99 TM projection and retains
+their original district codes and attributes. An initial municipal
+partition exposed a QGIS edge mismatch at the Eskilstuna–Arboga
+seam. The pilot groups those adjacent municipalities into one
+noded graph. Oskarshamn is spatially separate. Archive geometries
+occupying an enclosed pilot void were screened before considering a
+gap addition. The current municipality layer was excluded from
+ownership decisions in the 2022 build. [Valmyndigheten 2022 GIS sources](https://www.val.se/valresultat-och-statistik/statistik-och-data/radata-fran-val-2002-2022#Valdistriktival2022kartor)
+
+```{r}
+show(qa22)
+show(tibble(pilot_qgis_exact_edges = qgis(dir22)))
+show(get(dir22, "component_qa_2022") |>
+  summarise(original = sum(original_components), analytical = sum(reconstructed_components),
+    missing_in_same_district = sum(missing_in_same_district)))
+```
+
+The area checks run independently of the QGIS edge validator. Snapping
+at 0.122 mm can create small positive differences along long
+perimeters. Compare both directions and retain the independent
+area balance. Joint noding resolved one 2,619 m² source overlap.
+All 89 district codes, attributes and source polygon components
+were preserved. The independent source-domain check found about
+6.43 m² missing and 5.77 m² additional area after processing.
+The pilot geometry tests the method and makes no
+historical continuity assignment based on the 2026 geometry.
+[Pilot GeoPackage](`r paste0(dir22, "/pilot_2022.gpkg")`)
+
+## What changed between elections
+
+The official result links define predecessor groups for paired
+comparisons. Identical codes without an official link have a separate
+geometric comparison. The cross-intersection table also tests potential
+splits and mergers where codes changed and the workbook offers no
+links. Those intersections are areas, rather than population or
+allocation weights. All land comparisons use the same unthresholded
+Topografi 50 water mask. Each within-year repair difference is available
+separately from both official and reconstructed interyear differences.
+
+```{r}
+pairs <- get(dir22, "longitudinal_pairs")
+show(pairs |> filter(complete_2022_geometry) |>
+  summarise(pairs = n(), source_median_interyear_m2 = median(official_interyear_diff_m2),
+    analytical_median_interyear_m2 = median(analysis_interyear_diff_m2),
+    median_2022_repair_m2 = median(reconstruction_2022_m2),
+    max_2022_repair_m2 = max(reconstruction_2022_m2), median_2026_repair_m2 = median(reconstruction_2026_m2),
+    summed_change_in_interyear_diff_m2 = sum(interyear_diff_change_m2),
+    decreased_over_1_m2 = sum(interyear_diff_change_m2 < -1),
+    increased_over_1_m2 = sum(interyear_diff_change_m2 > 1), .by = c(profile, pair_basis)))
+show(get(dir22, "documented_split_examples") |> filter(profile == "analysis_land") |>
+  select(from_code, Vdnamn, to_code, Valdistriktsnamn, intersection_m2, share_of_2022, original_label))
+```
+
+The Eskilstuna municipal proposal documents redistribution of
+Forsbomsvreten across other Nyfors districts and receipt of
+territory from multiple sources in several urban districts.
+The source and processed area overlays both show those major
+redistributions. The proposal describes an unchanged internal
+division at Skogstorp and supplies independent evidence for
+investigating continuity. [Eskilstuna municipal proposal, VALN/2025:14](https://www.eskilstuna.se/download/18.2c247fff199139139a237a/1756990325744/11.2%20Ny%20valdistriktsindelning%20f%C3%B6r%20Eskilstuna%20kommun.pdf)
+
+```{r}
+show(get(dir22, "continuity_audit") |>
+  summarise(pairs = n(), equal_source_geometry = sum(source_equal),
+    equal_reconstruction = sum(reconstruction_equal), .by = pair_basis))
+show(get(dir22, "documented_continuity_edge") |> select(-source_url, -independent_evidence))
+```
+
+At Skogstorp most of the shared line lies within 1 cm across the
+official editions, with measured exceptions. The test supports
+examining individual segments for common representation. An
+authoritative historic line and agreement of the adjacent topology
+would support moving those segments in a separate harmonisation
+stage. Preserve the observed differences and redistribution
+footprints in the current within-election outputs.
+[Paired comparison](`r paste0(dir22, "/longitudinal_pairs.csv")`) ·
+[Area intersections](`r paste0(dir22, "/observed_area_matches.csv")`) ·
+[Observed mergers](`r paste0(dir22, "/observed_merger_candidates.csv")`) ·
+[Continuity audit](`r paste0(dir22, "/continuity_audit.csv")`)
+
+```{r}
+#| label: fig-nyfors
+#| fig-width: 9
+#| fig-height: 4.8
+file22 <- file.path(out, dir22, "pilot_2022.gpkg")
+z22 <- st_read(file22, "source_2022", quiet = TRUE)
+focus <- z22[grepl("Forsbomsvreten", z22$Vdnamn), ]
+box <- st_bbox(focus) + c(-110, -110, 110, 110)
+near <- function(x) {
+  x <- x[lengths(st_intersects(x, st_as_sfc(box))) > 0, "Valdistriktskod"]
+  st_sf(district = x$Valdistriktskod, geometry = st_geometry(x))
+}
+editions <- bind_rows(mutate(near(z22), edition = "2022 archived boundaries"),
+                      mutate(near(after), edition = "2026 reconstructed boundaries"))
+ggplot() +
+  geom_sf(data = editions, aes(fill = district), colour = "#435162", alpha = .56, linewidth = .3) +
+  geom_sf(data = focus, fill = NA, colour = "#9c3d00", linewidth = .9) +
+  facet_wrap(vars(edition), nrow = 1) +
+  coord_sf(xlim = unname(box[c("xmin","xmax")]), ylim = unname(box[c("ymin","ymax")]),
+           datum = NA, expand = FALSE) +
+  labs(title = "Forsbomsvreten · documented split", fill = "District",
+       caption = "The orange line traces the same 2022 source district in both panels.") +
+  theme_minimal() + theme(legend.position = "bottom")
+```
+
+## Next production stage
+
+1. Review the class D assignments and the two principal dry gaps with
+   the area ledger in hand. Approve a version of the 2026 analysis
+   layer together with the conservative derivative and both
+   uncertainty layers. Record any later proposed assignment as a
+   versioned face decision with separate geometry QA.
+2. Derive and read back `analysis_land` from the approved version
+   using the common unthresholded Topografi 50 mask. Verify exclusive
+   interiors, land-area conservation, affected offshore fragments,
+   district attributes and retained components.
+3. Use the existing cartographic previews to approve the 0.05, 5 and
+   250 km² lake-mask review settings for detailed, regional and
+   national maps. For appropriate map scales, simplify shared edges
+   once with a topology-preserving coverage method. Repeat edge,
+   validity, component and silhouette checks. Export each approved
+   geographic level and profile as a separate GeoPackage alongside a
+   checksummed manifest, QA tables and source vintages.
+   [Detailed preview](../geography-2026/study/previews/detailed_water.png) ·
+   [Regional preview](../geography-2026/study/previews/regional_water.png) ·
+   [National simplification study](../geography-2026/study/previews/national_simplification.png)
+4. Require the evidence and area gates from the joint pilot for
+   historical expansion. Keep election-level cleaning, common-water
+   comparisons and any later cross-election edits separately auditable.
+   Start with small pilots of independently verified source vintages
+   and then widen coverage by election and geographic level.
+   [Roadmap](../../docs/roadmap.md) · [Conservative and land profile generator](../../scripts/derive_national_coverage_profile.R)
+
+Reproduce the 2026 review with `scripts/final_review_2026.R` and
+`scripts/audit_final_gap_cases_2026.R`. Run the 2022 joint workflow
+with `scripts/pilot_longitudinal_2022.R` and
+`scripts/audit_longitudinal_cases_2022.R`. Run QGIS
+`native:coveragevalidate` with gap width zero on the two written
+district layers.

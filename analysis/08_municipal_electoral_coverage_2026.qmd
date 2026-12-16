@@ -1,0 +1,417 @@
+---
+title: "Municipality-constrained reconstruction of 2026 electoral coverage"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(sf)
+library(dplyr)
+library(ggplot2)
+here::i_am("analysis/08_municipal_electoral_coverage_2026.qmd")
+out <- here::here(Sys.getenv("SWELECTION_MUNICIPAL_REVIEW", "output/municipal-coverage-2026"))
+get <- function(name) readr::read_csv(file.path(out, paste0(name, ".csv")),
+  col_types = readr::cols(.default = readr::col_guess(), district_code = readr::col_character(),
+                          municipality_code = readr::col_character()), show_col_types = FALSE)
+geo <- function(file, layer) st_read(file.path(out, paste0(file, ".gpkg")), layer, quiet = TRUE)
+versions <- c(baseline = "Baseline", latest = "Previous experiment", municipal = "Municipal pilot")
+label <- function(x) factor(unname(versions[x]), levels = unname(versions))
+show <- function(x, digits = 3) knitr::kable(x, digits = digits, format.args = list(big.mark = ","))
+qa <- get("pilot_qa")
+review <- geo("atomic_faces", "reconstructed_or_review")
+```
+
+## Production decision
+
+Retain the validated 2026 analytical baseline for production and publish its
+coverage limitations alongside it. Keep both experimental reconstructions
+available for review. The common network markedly improved edge consistency
+in the pilot, but the district polygons still failed independent coverage
+validation. Most overlap area persisted, and the previous experiment had less
+uncovered area on the same evaluation domain. A nationwide reconstruction of
+electoral polygons was therefore unwarranted. The administrative reference
+and its agreement with electoral coverage were assessed nationwide.
+
+## Recheck of the previous nationwide reconstruction
+
+- **Two of 600 points in reconstructed areas.** In gap G-03061, the test
+  point was approximately 0.00000000038 m outside district `13830151`.
+  The directional overlay found no uncovered piece and only
+  0.000000032 m² of the allocation outside the expected district. This is
+  a numerical edge case. At O-20260203-20810221, the test point was
+  approximately 0.000021 m inside the expected district and also strictly
+  inside district `20260203`. Both polygons still cover the point in a
+  residual overlap of 0.108577 m². This is a genuine double assignment
+  in an existing overlap footprint.
+  [Point diagnostics](previous_material_point_verification.csv)
+- **Nine unexpected shared-edge results.** All nine test coordinates were
+  recovered as the first vertex of an intersected boundary fragment. They
+  were within 0.00000000046 m of the expected boundary. Both predicate
+  implementations reproduced the recorded results. The constructed
+  endpoints, rounding and predicate choice explain why these tests cannot
+  independently establish a missing strip or an areal overlap. The
+  residual areal diagnostics are the appropriate check for those defects.
+  [Shared-boundary diagnostics](previous_shared_boundary_exceptions.csv)
+- **More QGIS flags, less flagged length.** At zero gap width, the same
+  854 districts remained flagged and their flagged length fell by 27.166 km.
+  Eleven edited districts acquired flags totalling 0.193 km. The net
+  reduction was 26.973 km across all district records. At 0.5 m gap width
+  the flagged district count stayed at 915 and length fell by 144.547 km.
+  Flag counts measure incidence, and lengths are sums of flagged edges
+  by district. Neither directly measures defect area or distinct shared
+  line length. [Edge transitions](previous_edge_transition_summary.csv)
+- **Original voids eliminated versus net void count.** At the 1 mm²
+  reporting floor, counts went from 14,107 to 13,052, a reduction of 1,055.
+  The directional area check counted 1,082 original voids as eliminated
+  at that floor. In the verified incidence graph, 1,056 original voids had
+  no positive link and 52 merged into 26. Two original voids split into
+  29, adding 27 records. The net reduction is therefore
+  1,056 + 26 − 27 = 1,055. The 1,082 in the area check and the sum of no-link
+  and merge reductions answer different questions. Four apparent unlinked
+  new faces had positive intersections when tested individually. The
+  separate directional overlay found about 0.000584 m² of genuinely
+  novel uncovered footprint. [Verified lineage](previous_void_lineage_verified_summary.csv)
+
+## Administrative reference and intended coverage
+
+**Verified.** The local Lantmäteriet `kommun-lan-rike_aktuell` GeoPackage has
+a municipality-layer change timestamp of 11 September 2026 UTC, before the
+13 September election. Active municipality version start timestamps span
+2 June 2014 to 4 September 2026. All 290 versions have boundary status
+`överenskommen` and lack an end timestamp. The extract does not populate
+the optional reference-date range, and the feature version start dates
+record dataset versions. They do not individually date legally adopted
+electoral boundaries. All 6,312 electoral records agreed with the
+municipality/county identifiers and district code prefixes.
+[Reference metadata](reference_vintage.csv) ·
+[Lantmäteriet product and product specification](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/kommun-lan-och-rike/)
+
+All 290 municipality polygons were valid and nonempty. They had no
+positive-area pair overlaps, passed QGIS exact-edge validation, and their
+union had neither enclosed voids nor positive-area differences in either
+direction against the supplied country layer. There are 143 multipart
+municipalities and 960 separate polygon components, including detached
+territory. A municipality's internal ring can be occupied by another
+municipality. Nationwide closure and the positive ownership of faces are
+the relevant tests there. The code neither deletes disconnected components
+based on size nor infers new ownership from an internal ring alone.
+[Reference QA](reference_qa.csv) · [Country closure](reference_country_closure.csv)
+
+**Limit of the evidence.** The administrative coverage includes inland
+and marine waters up to the national limit. The electoral layer and the
+Topografi 50 water mask have different shoreline representations. In
+Oskarshamn, 99.50% of the 1,098,516 m² of election-only territory intersects
+mapped water. Yet 77,717 m² of the reverse difference lies outside the
+mask. At Heby–Sala, 132,100 m² of reference-only territory lies outside
+the mask. The mask is a screen for context and does not establish
+whether all unmasked areas are dry land. Lantmäteriet is suitable for
+testing administrative ownership and supporting local decisions in both
+profiles. Neither the full footprint nor its water-masked derivative
+supplies a verified replacement electoral domain. Exact electoral
+ownership of the most consequential discrepancies requires the adopted
+district decision and its map or property annex for the relevant location.
+[National agreement](municipal_reference_agreement.csv) ·
+[Pilot area and water screen](pilot_land_full_reference.csv) ·
+[Valmyndigheten guidance on electoral-district decisions](https://valcentralen.val.se/lansstyrelse/valgeografi-for-lansstyrelser/besluta-om-ny-valdistriktsindelning)
+
+## Pilot design
+
+| Pilot | Districts | Diagnostic used to select the case |
+|---|---:|---|
+| Karlstad | 61 | Many microscopic internal gaps and overlaps |
+| Eskilstuna | 61 | Substantive overlaps and voids within a municipality |
+| Heby and Sala | 18 | Cross-municipality defects and competing territorial evidence |
+| Oskarshamn | 16 | Coastal boundary disagreements, islands and mapped water |
+
+1. In SWEREF 99 TM, node the baseline district and Lantmäteriet boundary
+   lines together, then polygonise the resulting network. Classify each
+   atomic face by strict interior membership in the original districts
+   and municipalities on the tested coordinate lattice.
+2. Keep singly claimed faces with their original district. Record
+   disagreements with administrative membership. Screen competing
+   claims using reference ownership, legitimate enclave structures,
+   independent non-pilot district intersections and mapped water.
+3. Consider unclaimed faces for reconstruction only inside documented
+   nationwide enclosed dry voids without nested electoral components.
+   For one neighbouring candidate require at least 15% perimeter
+   contact. If several are possible, require a unique candidate with
+   at least 90% contact. Resolve an overlap only when one original claimant
+   has the reference municipality code and the other screens pass.
+   Otherwise keep the original claims, or keep the face unassigned.
+4. Union the selected faces by district and verify identifiers,
+   attributes, components, edge matching and coverage independently.
+   Record all tested decisions, reference memberships, original and
+   final owners, and the certified local movement for accepted faces.
+   The face ledger distinguishes assignments supported by administrative
+   evidence from within-district inference. The source geometries were
+   not simplified.
+
+The pilot used a 1 mm lattice to test a common precision treatment in
+metres, with an unrounded control in Karlstad. It is an experiment,
+since source coordinate accuracy is not established at this level.
+Report microscopic defects down to 1 mm² and separately report defects
+at least 1 m². The 200 m² screening ceiling bounds unattended changes.
+The 2 m face-movement limit, including lattice allowance, filters out
+changes unsupported by nearby source geometry. For overlaps the bound
+is checked against the remaining losing geometry. These are conservative
+pilot screens in combination with geometry, adjacency and territory
+evidence. The tests do not establish national production tolerances.
+[Face decisions](face_decisions.csv) · [Precision comparison](karlstad_precision_qa.csv)
+
+## Coverage and edge results
+
+The fixed diagnostic domain is the baseline electoral union intersected
+with the pilot administrative union, plus relevant dry nationwide
+enclosed voids inside that reference. It is held constant across variants.
+Uncovered components can include eligible gaps and withheld faces.
+The reference-only outer differences are measured separately. Cross-
+municipality defect areas that cancel in a group union remain visible in
+the per-district administrative spill check.
+
+```{r}
+show(qa |> transmute(Pilot = pilot, Variant = label(version),
+  `Overlap pairs ≥1 mm²` = overlaps_at_floor, `Overlap pairs ≥1 m²` = overlaps_at_1_m2,
+  `Pair overlap m²` = overlap_pair_area_m2,
+  `Gaps ≥1 mm²` = fixed_domain_gaps_at_floor, `Gaps ≥1 m²` = fixed_domain_gaps_at_1_m2,
+  `Uncovered m²` = fixed_domain_uncovered_m2))
+```
+
+Across five municipalities the pilot reduced 116 baseline overlap
+pairs to 81 at the 1 mm² floor. Pair overlap area declined by only
+45.5 m², or about 0.06%. One additional pair reached 1 m². There were
+1,295 fixed-domain gaps at the reporting floor, up from 1,106 in the
+baseline and 1,029 in the previous experiment. Uncovered area fell from
+105,162 to 104,210 m², about 0.91% below the baseline and 49 m² above
+the previous experiment. Eskilstuna gave back much of the previous
+experiment's improvement. The largest Heby–Sala disputes survived and
+account for major residual duplicate and uncovered areas. Against
+individual municipal geometries, the pilot Sala districts still extend
+82,181 m² beyond their coded municipality in summed district areas.
+[Pilot coverage QA](pilot_qa.csv) · [Individual territory QA](pilot_territorial_membership.csv)
+
+```{r}
+edges <- get("pilot_edge_qa")
+show(edges |> summarise(`Districts flagged` = sum(flagged_districts),
+  `Sum of flagged edges (km)` = sum(district_edge_length_sum_m) / 1000, .by = version) |>
+  mutate(Variant = label(version), .before = 1) |> select(-version))
+```
+
+QGIS exact validation failed for all three reassembled district layers.
+It found zero invalid edges on the 405 separate atomic faces with a
+single supported assignment and no administrative disagreement.
+This confirms the benefit of sharing the line network in that subset.
+Unassigned faces and overlaps retained for review still prevent an
+exclusive full district coverage. In Karlstad the exact-coordinate
+network left overlap area near 1.25 m² and slightly increased uncovered
+area from 1.274 to 1.296 m². The lattice reduced both defect counts but
+raised overlap area to 2.997 m² and uncovered area to 5.931 m². Karlstad
+was unchanged in the previous experiment. The count improvement alone
+would select the worse Karlstad geometry. [Edge QA by municipality](pilot_edge_qa.csv)
+
+## Representative maps
+
+Fill colours distinguish district identifiers within each view. Dark
+blue is the independent administrative line. The orange outline shows
+the same diagnostic footprint at the same scale in all three variants.
+Map coordinates are in EPSG:3006.
+
+```{r}
+#| label: map-functions
+#| include: false
+states <- bind_rows(lapply(names(versions), function(v) mutate(geo("pilot_geographies", v), version = label(v))))
+municipalities <- geo("pilot_geographies", "reference_municipalities")
+focus <- function(x, where, rank_by = "area_m2") {
+  a <- x[where, ]
+  a[which.max(a[[rank_by]]), ]
+}
+local_map <- function(feature, margin, caption, zoom = FALSE) {
+  centre <- if (zoom) st_point_on_surface(st_geometry(feature)) else feature
+  box <- st_bbox(centre) + c(-margin, -margin, margin, margin)
+  bounds <- st_as_sfc(box)
+  d <- states[lengths(st_intersects(states, bounds)) > 0, ]
+  m <- municipalities[lengths(st_intersects(municipalities, bounds)) > 0, ]
+  overlay <- bind_rows(lapply(names(versions), function(v) mutate(feature, version = label(v))))
+  ggplot() +
+    geom_sf(data = d, aes(fill = Valdistriktskod), colour = "#404247", linewidth = .25, alpha = .58) +
+    geom_sf(data = m, fill = NA, colour = "#193b80", linewidth = .55) +
+    geom_sf(data = overlay, fill = "#f09425", alpha = if (zoom) .12 else .35,
+            colour = "#b64500", linewidth = if (zoom) .35 else .55) +
+    facet_wrap(vars(version), nrow = 1) +
+    coord_sf(xlim = unname(box[c("xmin", "xmax")]), ylim = unname(box[c("ymin", "ymax")]),
+             datum = NA, expand = FALSE) +
+    guides(fill = "none") +
+    labs(caption = caption) +
+    theme_minimal(base_size = 11) +
+    theme(strip.text = element_text(face = "bold"), panel.background = element_rect(fill = "#f4f4f4", colour = NA),
+          plot.caption = element_text(hjust = 0), panel.spacing = grid::unit(6, "pt"))
+}
+```
+
+```{r}
+#| label: fig-eski
+#| fig-cap: "Eskilstuna. The largest unresolved overlap within one municipality persists."
+#| fig-width: 10
+#| fig-height: 3.9
+f <- focus(review, review$pilot == "Eskilstuna" & review$old_claims > 1 & review$assigned_claims > 1)
+local_map(f, 80, paste(f$face_id, "·", round(f$area_m2), "m² ·", f$original_ids))
+```
+
+```{r}
+#| label: fig-heby
+#| fig-cap: "Heby and Sala. The reference line supports administrative membership. The largest disputed district claim remains visible."
+#| fig-width: 10
+#| fig-height: 4.1
+f <- focus(review, review$pilot == "Heby-Sala" & review$old_claims > 1 & review$assigned_claims > 1)
+local_map(f, 130, paste(f$face_id, "·", round(f$area_m2), "m² ·", f$original_ids))
+```
+
+```{r}
+#| label: fig-repair
+#| fig-cap: "Heby and Sala. A close-up of an accepted face with no original claimant illustrates bounded reconstruction."
+#| fig-width: 10
+#| fig-height: 3.8
+f <- focus(review, review$pilot == "Heby-Sala" & review$old_claims == 0 & review$decision == "Reconstructed",
+           rank_by = "movement_upper_m")
+local_map(f, 5, paste(f$face_id, "·", round(f$area_m2, 1), "m² · assigned to", f$assigned_ids,
+  "· panels 10 m wide"), zoom = TRUE)
+```
+
+```{r}
+#| label: fig-coast
+#| fig-cap: "Oskarshamn. Election-only coastal territory remains visible across variants. The administrative boundary alone cannot resolve the different footprints."
+#| fig-width: 10
+#| fig-height: 3.9
+ext <- geo("reference_discrepancies", "directional_differences")
+f <- focus(ext, ext$pilot == "Oskarshamn" & ext$direction == "Election only")
+local_map(f, 270, paste(round(f$area_m2), "m² in this component ·",
+  round(100 * f$mapped_water_m2 / f$area_m2, 1), "% mapped water"))
+```
+
+## Preservation, assignment and analytical use
+
+- **Districts and components.** All variants had 156 districts, zero
+  invalid and zero empty polygons, identical identifiers and attributes.
+  All 165 original polygon components passed the per-district one-to-one
+  spatial match. This excludes losses and splits at the component check
+  tolerance. It does not certify local topology within each component.
+  A named island check at Blå Jungfrun preserved its district `08820108`,
+  one matched land component and 651,132.75 m² of land under the same mask
+  across variants. [Island QA](pilot_island_qa.csv) ·
+  [SGU location for Blå Jungfrun](https://www.sgu.se/om-geologi/sevard-geologi/bla-jungfrun/)
+- **Geographic change.** The previous experiment changed up to 351 m² net
+  per district and had a maximum relative net change of 0.0132%. The
+  municipal pilot changed up to 782 m² net and 0.000665% relative. Maxima
+  need not occur in the same district. Its summed district symmetric
+  difference was 1,639 m², with maximum 794 m² in one district, versus
+  1,005 m² and 351 m² in the previous experiment. The maximum measured
+  discrete whole-boundary Hausdorff distance was 0.688 m in the municipal
+  pilot (`03310609`), compared with 2.81 m in the previous experiment.
+  This is a sampled geometric distance, distinct from the face-level
+  movement certificate. [District change table](pilot_district_changes.csv)
+- **Point tests.** At pilot-selected reconstruction sites, expected
+  unique strict interior matches were 18/119, 29/119 and 119/119. The
+  corresponding counts for the separate one-claim sample were 320/445,
+  329/445 and 445/445. The pilot defined these faces and expected claims.
+  This tests assembly and assignment consistency, with deliberate
+  concentration near changed boundaries. It is not a nationwide
+  accuracy estimate. At 80 exact vertices selected from common pilot
+  boundary lines, 64 returned exactly the expected two covers and none
+  were uncovered. Additional covers remain possible at junctions and
+  unresolved overlaps. The earlier variants are tested at the same
+  coordinates, which are generally off their original boundaries.
+  [Interior tests](pilot_point_tests.csv) · [Shared vertices](pilot_shared_vertex_tests.csv)
+- **Point assignment policy.** Give an interior point a district code when
+  strict inclusion identifies one district. Flag interior collisions and
+  zero-cover locations explicitly. At an exact boundary with no unique
+  interior claim, return all covering district codes in sorted order
+  and mark the assignment as on-boundary. Use a documented authoritative
+  district assignment when available. Otherwise retain the record as
+  ambiguous for single-district counts. Use the unresolved-face footprint
+  as a further review flag.
+- **Overlays and aggregation.** The 51 diagnostic windows per variant
+  record uncovered and double-counted area separately. The largest
+  absolute relative discrepancy between summed clipped district area
+  and target window area remained 11.2% in all variants, with a window
+  having about 42,290 m² of duplicate coverage. Municipal aggregation
+  compares summed district areas and union areas independently. Where a
+  union can hide disputed cross-municipality coverage, also inspect the
+  area outside each individual district's coded municipality.
+  [Overlay diagnostics](pilot_overlay_windows.csv) ·
+  [Area aggregation QA](pilot_aggregation.csv)
+
+```{r}
+show(get("pilot_operation_benchmark") |>
+  transmute(Variant = label(version), Operation = gsub("_", " ", operation),
+            Repetitions = repetitions, `Median seconds` = median_seconds))
+```
+
+The timed operations use the same local diagnostic queries across variants.
+The full pilot took about 167 seconds from selection to district GeoPackage,
+including the exact Karlstad control. The point, overlay and aggregation QA
+pass took about 24 seconds. The nationwide municipal screen took about
+37 seconds. These timings establish small-batch feasibility. Scaling to
+290 municipalities would require per-job time and memory measurements,
+shared processing for neighbouring groups and especially complex coastal
+groups, and final national topology QA. The pilot does not establish a
+production runtime or peak memory.
+
+## Rules for subsequent production work
+
+| Treatment | Acceptance rule |
+|---|---|
+| Automated | Preserve original single claims with no territory conflict. Accept one-owner enclosed dry gaps only when perimeter evidence, local movement, component preservation and post-operation areal and exact-edge checks agree. Require absolute area and area-change checks as well as counts. |
+| Individual review | Keep same-municipality competing interiors, unassigned multi-neighbour dry faces, inconsistent exact-coordinate versus lattice results, exterior-connected gaps, and water or coastline discrepancies spatially explicit. Review adjacency, width, movement and the possible impact on overlay and point use together. |
+| Additional evidence | For substantial cross-boundary discrepancies between electoral and administrative data, consult the adopted district boundary map or property annex valid for the election. For coastline differences also use date-matched high-resolution shoreline data and clarify the applicable administrative-water limit. |
+
+Use the common face network as the evidence ledger and reserve automatic
+repairs for well-supported classes that improve both the area and edge
+checks. Publish remaining footprint and point ambiguity with the analytical
+profile. The method can be reused for another election only after checking
+the administrative vintage, election-specific identifiers, source
+precision, waters and independent evidence for the intended domain.
+[Project question register](../../docs/open_questions.md)
+
+## Outputs and reproduction
+
+[Pilot geometries](pilot_geographies.gpkg) ·
+[Atomic faces and review footprints](atomic_faces.gpkg) ·
+[Residual gaps and overlap pairs for all variants](pilot_residuals.gpkg) ·
+[Territorial differences](reference_discrepancies.gpkg) ·
+[Input checksums](pilot_inputs_and_timing.csv)
+
+From the repository root, use a fresh output directory and run the
+following scripts after generating the existing topology and latest
+coverage-study inputs. The previous nationwide audit uses the final-review
+GeoPackage and its existing QGIS artifacts. Independent QGIS uses
+`native:coveragevalidate` with `GAP_WIDTH=0` on each pilot variant and
+the atomic single-assignment subset, and on the raw `kommun` layer.
+Supply `INVALID_EDGES` outputs named `edge_baseline.gpkg`,
+`edge_latest.gpkg`, `edge_municipal.gpkg`, `edge_single_claim_atoms.gpkg`,
+and `reference_invalid_edges.gpkg`, respectively. When using QGIS's
+JSON standard-input interface, set `INPUT` to the GeoPackage layer URI
+such as `pilot_geographies.gpkg|layername=municipal`. The QA script reads
+the first three QGIS outputs for the district edge summary.
+
+```bash
+Rscript scripts/study_municipal_coverage_2026.R <new-output-dir>
+Rscript scripts/audit_previous_coverage_2026.R <new-output-dir>
+# Run the independent QGIS checks described above.
+Rscript scripts/test_municipal_coverage_2026.R <new-output-dir>
+Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> ownership
+Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> benchmark
+Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> footprints
+Rscript scripts/check_municipal_pilot_domains_2026.R <new-output-dir>
+```
+
+Render this document with `SWELECTION_MUNICIPAL_REVIEW` set to the
+relative output path and the repository as Quarto's execution directory.
+The pilot used GEOS 3.14.1 through R `sf` and an independent QGIS
+coverage validator.

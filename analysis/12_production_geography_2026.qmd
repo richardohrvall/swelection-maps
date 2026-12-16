@@ -1,0 +1,48 @@
+---
+title: "2026 electoral geography production decision"
+format: html
+execute:
+  echo: false
+params:
+  directory: "../output/production-review-2026/revision-hassleholm"
+---
+
+The national reconstruction preserves all 6,312 ordinary district identifiers.
+The electoral domain includes source-claimed water, supported internal dry
+territory and the narrow Hässleholm seam where the date-appropriate municipal
+division supports ownership. The original source and the baseline remain
+archived. The uncertainty dataset tracks geographic inference separately
+from the completeness of the analytical partition.
+[Production specification](../docs/production_electoral_geography.md)
+
+## Readback gates
+
+```{r}
+directory <- params$directory
+tab <- function(n) {
+  path <- file.path(directory, paste0(n, ".csv"))
+  if (file.exists(path)) knitr::kable(readr::read_csv(path, show_col_types = FALSE), digits = 5)
+}
+tab("release_manifest")
+```
+
+```{r}
+tab("analysis_qa")
+```
+
+The full-extent review compares independent unsnapped source geometry,
+the explicitly declared domain, the written district coverage and the
+uncertainty layer. Compare the county mask overlays and point results
+for each clipped profile before adoption.
+
+## Implications for adjacent election years
+
+```{r}
+tab("voters_screen_calibration")
+```
+
+Official comparability determines which results can be considered together.
+Geometric continuity requires independent support. Use municipality-adjusted
+voter changes to prioritise review after geometry screening. Keep the 2022
+pilot, source provenance and operational batch plan available alongside
+the release candidate. [Historical processing roadmap](../docs/roadmap.md)

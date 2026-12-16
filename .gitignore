@@ -50,6 +50,8 @@ docs/
 !/docs/historical_sources.md
 !/docs/roadmap.md
 !/docs/geography_profiles.md
+!/docs/national_coverage_data.md
+!/docs/production_electoral_geography.md
 
 # translation temp files
 po/*~

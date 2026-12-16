@@ -1,0 +1,405 @@
+---
+title: "Local topology reconstruction for the 2026 electoral geography"
+format:
+  html:
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+here::i_am("analysis/06_topology_reconstruction_2026.qmd")
+out <- here::here(Sys.getenv("SWELECTION_TOPOLOGY_REVIEW", "output/topology-reconstruction-2026/review"))
+read <- function(name) {
+  readr::read_csv(file.path(out, paste0(name, ".csv")), show_col_types = FALSE,
+    col_types = readr::cols(district_code = readr::col_character(),
+      touching_ids = readr::col_character(), before_districts = readr::col_character(),
+      after_districts = readr::col_character(), .default = readr::col_guess()))
+}
+show <- function(x, digits = 4) knitr::kable(x, digits = digits)
+faces <- read("face_decisions")
+districts <- read("district_qa")
+small <- read("smallest_voids_qa")
+checks <- read("readback_qa")
+national <- read("national_qa")
+floor_m2 <- read("thresholds")$value[read("thresholds")$parameter == "area_epsilon_m2"]
+fmt <- function(x, digits = 1) format(round(x, digits), big.mark = ",", scientific = FALSE)
+```
+
+## Result
+
+The experimental GeoPackage is based on the full-extent production analysis layer.
+It preserves the original **`r fmt(checks$districts, 0)`** district identifiers
+and attributes. The edits involve **`r fmt(checks$changed_districts, 0)`**
+districts. **`r fmt(sum(districts$measurable_area_change), 0)`** of them have
+a measured symmetric difference at or above the numeric floor. Nationwide
+diagnostics were recalculated from the written GeoPackage.
+The experimental layer is a candidate for review. Remaining exceptions are
+available as polygons and in the machine-readable decision table.
+
+```{r}
+show(national[c("defect", "before_count", "after_count", "before_count_at_floor",
+  "after_count_at_floor", "eliminated_original_at_floor", "eliminated_original_pct_at_floor",
+  "before_area_m2", "after_area_m2", "net_area_reduction_pct", "new_footprint_m2",
+  "remaining_faces_with_new_area_at_floor")])
+```
+
+Counts are positive-area enclosed voids or positive-area district pairs.
+Pair area is summed by pair. Several pairs can intersect the same location.
+The 0.000001 m² floor is used for reporting and screening. It leaves the
+geometry and the positive-area counts intact. Matching original and remaining
+footprints by positive area distinguishes elimination of old defects from a
+change in the number of faces caused by splitting or numerical residue.
+
+The smallest 14,069 voids covered **`r fmt(small$baseline_area_m2)` m²**.
+Of those, **`r fmt(small$eliminated_at_floor, 0)`** were above the numeric
+floor originally and had less than that amount of residual area. Their
+combined original area decreased by **`r fmt(small$original_area_eliminated_m2)`
+m²**. The all-positive denominator includes **`r fmt(small$baseline_count - small$baseline_count_at_floor, 0)`**
+original faces smaller than the reporting floor.
+
+```{r}
+faces |>
+  dplyr::filter(among_smallest_14069) |>
+  dplyr::summarise(voids = dplyr::n(), area_m2 = sum(area_m2),
+    applied = sum(decision == "Applied"), eliminated_at_floor = sum(eliminated_at_numeric_floor),
+    .by = c(relation, water_context)) |>
+  dplyr::arrange(relation, water_context) |>
+  show()
+```
+
+## How repairs were selected
+
+An enclosed void is an interior ring of the nationwide dissolved coverage.
+The shells of nested electoral components are subtracted, so their territory
+and their own holes are counted separately. The baseline uses the prior
+corrected polygon footprints and distinguishes **1,077** positive-area
+overlap pairs from **95** pairs above **100 m²**. The new screening uses
+the gap or overlap footprint, the adjacent original districts and
+municipalities, and the Lantmäteriet administrative and surface-water references.
+The administrative GeoPackage is the current release available in the
+repository, dated 11 September 2026 in the prior source audit. The water mask
+comes from the 8 September 2026 Topografi 50 snapshot. The references have
+their own definitions of extent and shoreline representation. For an
+earlier election, freeze both the electoral input and the available
+administrative vintage and assess the water mask independently before using
+the same rules.
+
+- **Single-district rings.** Fill only a void identical to one actual
+  original district hole, with one contact, no nested electoral component
+  and negligible mapped surface water. The hole is removed and the retained
+  boundaries have zero displacement under this operation. The synthetic
+  ring fixture closed exactly. In the 2026 data the one-contact label alone
+  was insufficient. For example, the 0.00034 m² void `G-11633` intersects a
+  district ring of about 951,199 m². That is a small portion of the ring
+  and fails the exact-ring criterion.
+- **Two-district seams.** In a fixed minimum-width strip orientation, require
+  one contiguous cross-section in each material interval between vertices.
+  Probe beyond both flanks at 25% and 75% of each interval. Require the same
+  exclusive and opposing districts at all probes. Compute a piecewise
+  midpoint line for gaps and overlaps. Add each side of a gap to its adjacent
+  owner. Remove each side of an overlap from its opposing claimant. A third
+  district covering any interior area blocks the operation.
+- **Cross-municipality seams.** Use the independent municipal partition
+  only if the two polygons cover the face within the area tolerance and
+  confirm the same opposing sides as the electoral data. For two positive-area
+  municipal pieces, require a single municipal line that spans the full
+  longitudinal range of the face without doubling back. The log classifies
+  this operation as reconstruction supported by a municipal reference.
+  A documented electoral boundary correction requires election-specific evidence.
+
+Mapped or mixed water, junctions and complex shapes remain outside the
+automatic rules. The 2026 full-extent analytical input retains water.
+For land-only derivatives, water removed by the chosen mask is an intended
+exclusion. The correct order is to evaluate repairs on the full extent,
+then recompute land-only coverage with the same versioned mask.
+
+```{r}
+show(read("thresholds"), digits = 8)
+```
+
+These are conservative experimental screening thresholds in EPSG:3006.
+The area and relative-area caps bound the scale of the decision. The width
+and compactness caps restrict it to a fringe of a recoverable boundary. The
+municipal clearance is the same as the widest eligible two-district strip.
+The centreline can move either flank by at most half the largest transverse
+section, plus a five-micrometre allowance for interval and coordinate
+arithmetic. The municipal partition uses the full enclosing-strip width
+as its bound. The numerical floors are calculation tolerances, with
+no claim about the official surveying precision.
+
+The minimum-width orientation gives the maximum transverse span of the
+enclosing convex strip. It is an upper bound on the width of any parallel
+cross-section of the actual face and is available for every face. The
+measured maximum cross-section is reported separately for proposals with
+the explicit two-flank model.
+
+```{r}
+#| label: gap-size-and-width
+#| fig-width: 9
+#| fig-height: 4
+faces |>
+  dplyr::filter(among_smallest_14069, strip_maximum_transverse_span_m > 0) |>
+  dplyr::mutate(status = ifelse(decision == "Applied", "Applied", "Held"),
+    relation = dplyr::recode(relation, "cross municipality" = "Across municipalities",
+      "within municipality" = "Within a municipality", "unresolved" = "Unknown municipality")) |>
+  dplyr::arrange(dplyr::desc(status)) |>
+  ggplot2::ggplot(ggplot2::aes(x = strip_maximum_transverse_span_m, y = area_m2)) +
+  ggplot2::geom_vline(xintercept = 0.20, linetype = "dashed", colour = "#7f8a91") +
+  ggplot2::geom_hline(yintercept = c(floor_m2, 10), linetype = "dashed", colour = "#7f8a91") +
+  ggplot2::geom_point(ggplot2::aes(colour = status), size = 0.45, alpha = 0.45) +
+  ggplot2::scale_colour_manual(values = c(Applied = "#007d70", Held = "#8b9094")) +
+  ggplot2::scale_x_log10() + ggplot2::scale_y_log10() +
+  ggplot2::facet_wrap(~relation) +
+  ggplot2::labs(x = "Maximum transverse span of enclosing strip (m)", y = "Enclosed void area (m²)",
+    colour = NULL) +
+  ggplot2::theme_minimal(base_size = 11) +
+  ggplot2::theme(legend.position = "bottom")
+```
+
+```{r}
+tiers <- tibble::tribble(
+  ~screen, ~area_cap_m2, ~width_cap_m, "Tighter", 2, 0.05,
+  "Experimental caps", 10, 0.20, "Looser comparison", 25, 0.40)
+dplyr::bind_rows(lapply(seq_len(nrow(tiers)), function(i) {
+  t <- tiers[i, ]
+  faces |>
+    dplyr::filter(area_m2 >= floor_m2, area_m2 <= t$area_cap_m2,
+      minimum_width_m <= t$width_cap_m, area_share_smallest <= 0.00001,
+      water_context == "no mapped surface water", nested_electoral_parts == 0,
+      touching_n %in% c(1L, 2L)) |>
+    dplyr::summarise(faces_at_screen = dplyr::n(), area_m2 = sum(area_m2),
+      .by = c(kind, relation)) |>
+    dplyr::mutate(screen = t$screen, .before = 1)
+})) |> show()
+```
+
+The three rows of screening rules hold the relative-area, water and contact
+checks fixed. They show how many faces reach the shape and ownership stage
+at different area and width caps. Only the experimental rule was used to edit
+geometry. The ring-specific and municipal displacement caps still apply
+within that rule.
+
+```{r}
+faces |>
+  dplyr::filter(decision == "Applied") |>
+  dplyr::summarise(faces = dplyr::n(), area_m2 = sum(area_m2),
+    max_displacement_bound_m = max(boundary_displacement_bound_m), .by = c(kind, method, evidence)) |>
+  show()
+```
+
+## Nationwide safeguards and impact
+
+The local evidence rules proposed **`r fmt(sum(!is.na(faces$method)), 0)`**
+edits. The district guards accepted **`r fmt(checks$accepted_faces, 0)`**.
+The decision table retains the method and rejection reason for each
+withdrawn proposal.
+
+Operations are applied in district batches, with each two-district edit
+accepted or withdrawn together. A batch must stay valid and nonempty,
+retain a one-to-one pairing of original and candidate polygon components
+with positive shared interior, and lose exactly the number of rings
+identified for filling. A batch must also agree with the planned net area
+and symmetric difference to within 0.0001 m². An independent difference
+test limits changed area outside the proposed footprints to 0.000001 m²
+per district. These guards address a rejected first trial in which polygon
+validity and component counts passed while a planned microscopic edit
+produced a 37,052 m² gain in district 23610119. Its GeoPackage and QA are
+retained separately as rejected experimental evidence.
+
+Edits use local faces in the original coordinates and retain vertex detail.
+The map resolution and vintage limit the water screen. Dry ownership can
+require separate evidence in areas without mapped water.
+
+```{r}
+show(tidyr::pivot_longer(checks, dplyr::everything(),
+  values_transform = list(value = as.character)), digits = 8)
+```
+
+```{r}
+show(read("qa_gates"), digits = 9)
+```
+
+The nationwide footprint checks above are in addition to the local guards.
+The gap and overlap checks accumulate measured new areas across the
+country, including changes smaller than the face reporting floor. A
+failed gate directs the candidate to review before any release decision.
+The first guarded run still added 0.271 m² of overlap and 0.000223 m² of
+new gap area. The reported candidate replays only the previously accepted
+edits outside the implicated district and anomaly groups. The
+`national_rollback_links.csv` table links each withheld edit to the
+triggering defect in the guarded trial.
+
+An independent repeat of the nationwide diagnostics on the untouched
+production geometry recovered the same original defect counts and total
+areas. Matching those repeat footprints to the archived inventory yielded
+about 0.0000244 m² of apparent new gap area and 0.0000265 m² of apparent new
+overlap area. The replay's new-footprint totals are of the same order as
+those baseline repeat measurements.
+
+The maximum reported seam displacement is a geometric upper bound for
+retained shared boundaries. Deleted interior rings are tabulated separately.
+District-area changes and symmetric differences are measured directly.
+Any discrepancy between planned and measured areas is retained in the
+district QA. Island anchor checks compare the complete set of intersecting
+district IDs before and after the edit.
+
+```{r}
+districts |>
+  dplyr::slice_max(abs(net_area_change_m2), n = 8, with_ties = FALSE) |>
+  dplyr::select(district_code, net_area_change_m2, symmetric_difference_m2, area_before_m2) |>
+  show()
+```
+
+```{r}
+show(read("island_anchors"))
+```
+
+## Openings at the outer boundary
+
+The exterior screen subtracts the union of the electoral exterior shells
+from Lantmäteriet's national reference geometry. It excludes previously
+counted enclosed space. The screen identifies reference-relative deficits
+and retains whether each face touches the electoral exterior or the
+national reference border at a one-micrometre distance tolerance. It
+intersects each face with the September 2026 Topografi 50 water mask and
+records electoral contacts. This comparison domain can detect an opening
+extending into the national reference. Source extent discrepancies require
+separate investigation. All outer cases are in the review queue.
+
+```{r}
+show(read("outer_summary"))
+```
+
+```{r}
+read("outer_reference_deficits") |>
+  dplyr::mutate(area_outside_water_mask_m2 = area_m2 - mapped_water_m2) |>
+  dplyr::slice_max(area_outside_water_mask_m2, n = 8, with_ties = FALSE) |>
+  dplyr::select(outer_id, area_m2, area_outside_water_mask_m2, water_context, touching_ids) |>
+  show()
+```
+
+```{r}
+#| label: exterior-screen-map
+#| fig-width: 8
+#| fig-height: 4.4
+external <- sf::st_read(file.path(out, "outer_reference_deficits.gpkg"), quiet = TRUE)
+external <- external |> dplyr::mutate(unmapped_m2 = area_m2 - mapped_water_m2)
+selected <- external |> dplyr::group_by(water_context) |>
+  dplyr::slice_max(unmapped_m2, n = 1, with_ties = FALSE) |> dplyr::ungroup()
+ggplot2::ggplot() +
+  ggplot2::geom_sf(data = sf::st_as_sf(sf::st_as_sfc(sf::st_bbox(external))),
+    fill = "#f3f5f5", colour = NA) +
+  ggplot2::geom_sf(data = sf::st_read(here::here(
+    "data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg"), "rike", quiet = TRUE),
+    fill = "#e3e7e7", colour = "#9ca6a6", linewidth = 0.12) +
+  ggplot2::geom_sf(data = sf::st_point_on_surface(external), ggplot2::aes(colour = water_context),
+    alpha = 0.48, size = 0.75) +
+  ggplot2::geom_sf_text(data = sf::st_point_on_surface(selected), ggplot2::aes(label = outer_id),
+    nudge_x = 55000, size = 3) +
+  ggplot2::scale_colour_manual(values = c("#0072b2", "#db8300", "#ac3e62")) +
+  ggplot2::coord_sf(datum = NA) + ggplot2::theme_void() +
+  ggplot2::labs(colour = "Reference-water intersection") +
+  ggplot2::theme(legend.position = "right")
+```
+
+## Representative edits
+
+The map window and district colours are identical before and after. The
+original defect is outlined in orange in both panels. A local projected
+window makes the scale of these edits visible. Each example uses a compact
+accepted face so the two flanks can be distinguished at the plotted scale.
+
+```{r}
+#| label: examples
+#| fig-width: 10
+#| fig-height: 3.8
+#| results: asis
+base <- sf::st_read(here::here("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"),
+                    "analysis", quiet = TRUE)
+candidate <- sf::st_read(file.path(out, "experimental_analysis.gpkg"), quiet = TRUE)
+geo_faces <- sf::st_read(file.path(out, "national_diagnostics.gpkg"),
+                         "original_face_decisions", quiet = TRUE)
+cases <- geo_faces |>
+  dplyr::filter(decision == "Applied") |>
+  dplyr::group_by(kind, method) |>
+  dplyr::slice_max(compactness, n = 1, with_ties = FALSE) |>
+  dplyr::ungroup()
+for (i in seq_len(nrow(cases))) {
+  face <- cases[i, ]
+  ids <- strsplit(face$touching_ids, "|", fixed = TRUE)[[1]]
+  a <- base[match(ids, base$Valdistriktskod), ]
+  b <- candidate[match(ids, candidate$Valdistriktskod), ]
+  panel <- rbind(dplyr::mutate(a, stage = "Before"), dplyr::mutate(b, stage = "After"))
+  panel$stage <- factor(panel$stage, c("Before", "After"))
+  frame <- sf::st_bbox(face)
+  pad <- max(0.015, max(frame[3:4] - frame[1:2]) * 0.12)
+  cat("\n\n")
+  print(ggplot2::ggplot(panel) +
+    ggplot2::geom_sf(ggplot2::aes(fill = Valdistriktskod), colour = "#1f3444", linewidth = 0.35) +
+    ggplot2::geom_sf(data = face, fill = NA, colour = "#d55e00", linewidth = 0.45) +
+    ggplot2::facet_wrap(~stage) +
+    ggplot2::coord_sf(xlim = frame[c(1, 3)] + c(-pad, pad),
+      ylim = frame[c(2, 4)] + c(-pad, pad), expand = FALSE, datum = NA) +
+    ggplot2::scale_fill_manual(values = c("#8cc7c0", "#b8c5e0")) +
+    ggplot2::labs(title = paste(face$anomaly_id, face$method),
+      subtitle = sprintf("Original face %.4g m² · view %.4g m wide",
+        face$area_m2, frame[[3]] - frame[[1]] + 2 * pad), fill = "District") +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(legend.position = "bottom", panel.background = ggplot2::element_rect(fill = "#f5f4ed")))
+}
+```
+
+## Review queue and production use
+
+```{r}
+faces |>
+  dplyr::filter(residual_area_m2 >= floor_m2) |>
+  dplyr::summarise(original_faces = dplyr::n(), residual_area_m2 = sum(residual_area_m2),
+    .by = c(kind, decision)) |>
+  dplyr::arrange(kind, dplyr::desc(residual_area_m2)) |>
+  show()
+```
+
+Start with large dry or mixed residuals and the largest dry exterior
+reference differences. Examine corroborating election maps, municipal
+boundaries of the correct vintage, and higher-resolution hydrography or land
+coverage before assigning them. Treat small unsupported cross-municipality
+seams, non-monotone faces and multi-district junctions as distinct review
+groups. For two-flank shapes with frequent turns, test a piecewise local-axis
+method with the same ownership, displacement and component guards.
+For rejected district batches, test spatially independent groups separately
+to identify the face that breaks the guard. Recombine successful groups
+and recheck the complete district before accepting the changes.
+Verify independently noded edge matching before promotion.
+
+```{r}
+faces |>
+  dplyr::filter(residual_area_m2 >= floor_m2) |>
+  dplyr::group_by(kind) |>
+  dplyr::slice_max(residual_area_m2, n = 5, with_ties = FALSE) |>
+  dplyr::ungroup() |>
+  dplyr::select(kind, anomaly_id, touching_ids, relation, residual_area_m2, water_context) |>
+  show()
+```
+
+Run the guarded trial, reviewed replay and exterior screen from the
+repository root. Choose new output directories for a repeat run.
+
+```sh
+Rscript scripts/study_topology_reconstruction_2026.R <trial-dir> repair
+Rscript scripts/study_topology_reconstruction_2026.R <review-dir> retry <trial-dir>
+Rscript scripts/study_topology_reconstruction_2026.R <review-dir> outer
+```
+
+The required packages and modules are the same as for the topology and
+reconciliation reviews. The input manifest records the intermediate
+evidence files alongside the source GeoPackages. The source files and
+the production GeoPackage remain unchanged.
+
+[Lantmäteriet administrative reference](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/kommun-lan-och-rike/)
+· [GEOS minimum strip width](https://libgeos.org/doxygen/classgeos_1_1algorithm_1_1MinimumDiameter.html)
+· [GEOS coverage and edge validation](https://libgeos.org/doxygen/classgeos_1_1coverage_1_1CoverageValidator.html)

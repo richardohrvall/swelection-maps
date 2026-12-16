@@ -1,0 +1,79 @@
+---
+title: "Cartographic review of the 2026 electoral geography"
+format: html
+---
+
+The outputs under `output/cartographic-review-2026` are review candidates.
+The official source import and both analytical profiles retain their
+prior checksums. The three prior map profiles are the visual controls.
+
+## Sequence
+
+1. Run `scripts/audit_cartographic_offshore_2026.R` and
+   `scripts/make_cartographic_offshore_mask_2026.R` on the review directory.
+   This writes original reference measurements, detailed decisions and a
+   supplementary water mask, including all positive-area footprints.
+2. Run `scripts/make_cartographic_lake_stage_2026.R` for `map_detailed`
+   and `map_regional`, supplying the review directory and the relevant
+   profile. Test `lake-stage` with
+   `scripts/check_written_electoral_edges_2026.ps1`. The GIS CLI uses
+   `native:coveragevalidate` with a zero gap-width setting to test exact
+   shared edges and exclusive interiors.
+3. If the threshold stage has the reviewed edge flags, use
+   `scripts/isolate_cartographic_lake_qa_2026.R` with the same arguments.
+   Recheck `lake-matched`. This local recut retains the full positively
+   identified lake objects that touch flagged edges as filled coverage.
+4. Run `scripts/make_cartographic_candidate_2026.R` with the review directory,
+   profile and stage. The `offshore-only` stage starts from the previous
+   release manifest at its original lake settings. The `scale-review` stage
+   uses the new lake settings and applies the explicit marine correction
+   before measuring full connected land components. Run the exact QGIS
+   check on the saved layer and `scripts/qa_cartographic_domain_2026.R`
+   with the review directory, profile and `area-budget`. Run the same
+   script without its third argument for a full directional overlay, or
+   supply a two-digit county code to focus on a residual.
+5. Run `scripts/pilot_cartographic_shore_2026.R` with the review directory.
+   Apply the exact edge check to its written local pilots. The pilot is
+   separate from the nationwide candidates.
+6. Run `scripts/cartographic_results_2026.R` with the review directory, the
+   local `swelections` checkout and the root of its cached final 2026 results.
+   Run `scripts/preview_cartographic_offshore_2026.R`
+   and `scripts/preview_cartographic_profiles_2026.R` to render the
+   self-contained HTML and the common performance benchmarks.
+
+## Interpretation
+
+`offshore_decisions.csv` distinguishes the source administrative edge
+networks, sea-polygon boundaries, the outer sea-mapping limit and internal
+tile joins. The five-metre administrative evidence corridor classifies a
+ribbon. It does not define the correction geometry. Each candidate mask
+uses the measured footprint and may match a pre-existing component only
+within a two-millimetre measured displacement allowance. The 25 m band
+around each trace is roughly half mapped sea at this margin. Positive area
+in the original electoral footprint persists outside the cached `Hav` mask.
+
+The `*_components.csv`, `*_mask_delta.gpkg` and `*_changed_district_parts.csv`
+files report intentional omissions. The island handling preserves complete
+connected components where their administrative or named-island evidence
+requires it, and preserves every district. Anchors and coverage domain
+tests supplement validity and edge diagnostics. The area of newly painted
+water at a different lake threshold is a presentation choice. Disagreement
+with the intended mask and omitted-component domain is a processing issue.
+The national directional overlay reports zero missing or excess territory
+in every county. The detailed and regional nationwide area budgets show
+maximum absolute county differences of 2.78 and 2.71 m² respectively.
+These differences enter at the lake-mask stage. Signed area totals can
+conceal offsetting local differences, so use directional overlays to
+investigate the flagged counties before publication.
+Use the reviewed map profiles for display and the separately validated
+analytical profiles for spatial joins or area calculations.
+
+The zero displacement field applies to retained vertices in the input to
+the marine and island omission stages. For the threshold clip the working
+coordinate grid is 2^-14 m. A changed displayed shoreline replaces a
+cartographic edge and is treated as a masking difference.
+
+The candidate performance comparison times a single nationwide 750 × 900
+pixel fill-only render and a single GeoPackage read per product. Disk cache
+state varies. Source boundary displacement and the island-only shoreline
+trial are reported separately from the changed painted-water footprint.
