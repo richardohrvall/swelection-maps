@@ -1,17 +1,17 @@
 # Project roadmap
 
-1. **Review the verified 2026 production release.** Review its manifest,
-   directional checks, intended water exclusions and assignment uncertainty.
-   Keep the archived official source, conservative recipe and case evidence
-   together. [Production specification](production_electoral_geography.md)
-2. **Clean up the project after final approval of the 2026 release.**
-   Consolidate production R functions and scripts. Review exploratory Quarto
-   documents, archive relevant methodological experiments, inventory redundant
-   generated files and GeoPackages, and simplify the directory structure
-   where useful. Preserve raw data, source provenance, uncertainty records
-   and reproducibility.
-3. **Automate imports and national acceptance.** Start with 2022, using the
-   county files and the completed three-municipality pilot as controls. Record
+1. **Preserve the approved 2026 release.** The local production checkpoint
+   is `f29388c`. The canonical manifest, QA, uncertainty ledger and the
+   conservative recipe remain available for verification.
+   [Production specification](production_electoral_geography.md)
+2. **Maintain the approved project layout.** Keep active and study entry
+   points separate. Recheck replay prerequisites and obtain approval before
+   removing more generated files. [Cleanup record](cleanup_review.md)
+3. **Automate imports and national acceptance for 2022.** Inventory the
+   county sources and effective-date
+   administrative boundaries. Compare official `Lkfv` and ballot-specific
+   lists with character district identifiers, and use the completed
+   three-municipality pilot as a control. Record
    a manifest row per event, ballot, release and territorial scope. For each
    source, test CRS and character identifiers against official ordinary
    district lists and results. Log exceptions without changing the source.
@@ -21,7 +21,7 @@
 4. **Extend from recent elections to older sources.** Add import adapters
    in reverse chronology once 2022 passes. Escalate only consequential
    departures from nationwide acceptance. Prioritise the 2002 archive
-   vintage and eight codes, the missing 2004 EP geography and incomplete
+   vintage and eight codes and incomplete
    source scopes. Derive higher levels from validated districts with
    verified election-specific membership by ballot. Compare against any
    available official higher-level geometries as independent evidence.
@@ -43,11 +43,18 @@
    compatible with both repositories. Heby's transfer from Västmanland to
    Uppsala on 1 January 2007, with code `1917` changing to `0331`, is a concrete
    use case. [SCB documentation for Heby](https://www.statistikdatabasen.scb.se/pxweb/sv/ssd/START_BE_BE0101_BE0101G/BefforandrKvRLK/)
-7. **Extend coverage to 1998 and evaluate earlier sources.** Use event dates,
-   ballots and versioned identifiers that can represent elections before
-   2002. Track results and geographic coverage separately. Where historical
-   reconstruction is justified in a later phase, label the geometry as
-   reconstructed and include the evidence and method. [Historical sources](historical_sources.md)
+7. **Investigate electoral geography for the 2003 euro referendum, the 2004
+   European Parliament election, and 1998 and earlier elections.** Start each
+   investigation with a search for original geometry, effective-date district
+   rosters and authoritative boundary decisions. Where originals remain
+   unavailable, evaluate reconstruction from neighbouring elections,
+   official comparability data and dated historical administrative sources.
+   Test geographical identity with independent boundary or territorial
+   evidence and retain official electoral comparability in its own records.
+   A matching district code alone is insufficient to establish unchanged
+   boundaries. Label any reconstruction with the event, method, supporting
+   sources and uncertainty. Track geographic and results coverage separately.
+   [Historical sources](historical_sources.md)
 8. **Reconcile adjacent elections and then develop spatial crosswalks.**
    Compare source lines, within-election repairs, water-mask effects
    and remaining uncertainty. Preserve well-supported changes and

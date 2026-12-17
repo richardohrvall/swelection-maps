@@ -1,9 +1,9 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "territorial_reconciliation", "topology_reconstruction",
   "coverage_reconstruction", "municipal_coverage", "exclusive_electoral_coverage",
-  "national_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "national_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 out <- if (length(args)) args[1L] else "output/national-coverage-2026"
 stage <- if (length(args) > 1L) args[2L] else "all"
@@ -14,7 +14,7 @@ write <- function(x, name) {
   if (file.exists(p)) stop("Output already exists: ", p)
   readr::write_csv(x, p)
 }
-before <- sf::st_read("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg", "analysis", quiet = TRUE)
+before <- sf::st_read(election_2026$baseline, "analysis", quiet = TRUE)
 y <- read("analysis")
 f <- read("reconstruction_areas")
 domain <- sf::st_geometry(read("coverage_domain"))
@@ -139,7 +139,7 @@ if (stage %in% c("all", "review")) {
   area <- geo_area(atom)
   atom <- atom[area >= 1]
   pts <- suppressWarnings(sf::st_point_on_surface(atom))
-  muni <- sf::st_read("data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg",
+  muni <- sf::st_read(election_2026$administrative,
                       "kommun", quiet = TRUE)
   source_faces <- readRDS(file.path(out, "assigned_network.rds"))
   source_faces <- source_faces[source_faces$evidence_class == "Original" & source_faces$area_m2 >= 0.000001,
@@ -154,7 +154,7 @@ if (stage %in% c("all", "review")) {
     "administrative_source_conflicts")
   reference_owner <- sf::st_within(pts, muni)
   outside <- lengths(sf::st_within(pts, domain)) == 0L & lengths(reference_owner) == 1L
-  gaps <- sf::st_read("output/topology-2026/anomaly_evidence.gpkg", "gaps", quiet = TRUE)
+  gaps <- sf::st_read(election_2026$topology_evidence, "gaps", quiet = TRUE)
   enclosed <- lengths(sf::st_within(pts[outside], gaps)) > 0L
   exterior <- atom[which(outside)[!enclosed]]
   detected <- tibble::tibble(exterior_faces = length(exterior), exterior_m2 = sum(geo_area(exterior)))
@@ -166,7 +166,7 @@ if (stage %in% c("all", "review")) {
   narrow <- which(shape$effective_width_m <= 5 & shape$area_m2 <= 10000)
   narrow <- head(narrow[order(-shape$area_m2[narrow])], 90L)
   shape <- shape[unique(c(largest, narrow)), ]
-  water <- "data/processed/reference/topografi50_water_20260908/water.gpkg"
+  water <- election_2026$water
   shape$mapped_water_m2 <- batched_water_areas(shape, water)
   old <- readRDS(file.path(out, "predecessor_evidence.rds"))$geometry
   alt <- sf::st_intersects(shape, old)

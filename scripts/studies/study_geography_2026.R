@@ -1,4 +1,4 @@
-# Run from the repository root after scripts/prepare_reference_water.R.
+# Run from the repository root after scripts/production/prepare_reference_water.R.
 source("R/valdistrikt_2026.R", encoding = "UTF-8")
 source("R/reference_water.R", encoding = "UTF-8")
 source("R/geography_diagnostics.R", encoding = "UTF-8")

@@ -42,16 +42,11 @@ vignettes/*.pdf
 .env.*
 !.env.example
 
-# Generated documentation
-docs/
-!/docs/
+# Track authored Markdown under docs and leave renders in output
 /docs/*
-!/docs/open_questions.md
-!/docs/historical_sources.md
-!/docs/roadmap.md
-!/docs/geography_profiles.md
-!/docs/national_coverage_data.md
-!/docs/production_electoral_geography.md
+!/docs/*.md
+/analysis/.quarto/
+/analysis/*_files/
 
 # translation temp files
 po/*~
@@ -60,12 +55,17 @@ po/*~
 rsconnect/
 
 # Data
-data/raw/
-data/intermediate/
-data/processed/
+/data/raw/
+/data/intermediate/
+/data/processed/
+
+# Protect GIS database artefacts that are written outside the data directories
+*.gpkg
+*.gpkg-wal
+*.gpkg-shm
 
 # Generated output
-output/
+/output/
 
 # Temporary files
 *.tmp

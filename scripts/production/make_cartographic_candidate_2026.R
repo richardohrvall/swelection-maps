@@ -1,8 +1,8 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "coverage_reconstruction", "exclusive_electoral_coverage",
-  "cartographic_profiles")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) %in% c(3L, 5L))
 root <- args[1L]
@@ -17,7 +17,7 @@ stopifnot(!file.exists(dest))
 settings <- cartographic_settings()
 setting <- settings[settings$profile == profile, ]
 stopifnot(nrow(setting) == 1L)
-prior <- "output/production-review-2026/revision-hassleholm"
+prior <- election_2026$analytical_review
 manifest <- readr::read_csv(file.path(prior, "release_manifest.csv"), show_col_types = FALSE)
 paths <- setNames(file.path(prior, manifest$path), manifest$profile)
 analytical <- data.frame(profile = c("analysis", "analysis_land"))
@@ -40,7 +40,7 @@ old <- sf::st_read(paths[[profile]], profile, quiet = TRUE)
 x <- if (source == paths[[profile]]) old else sf::st_read(source, profile, quiet = TRUE)
 x <- x[match(old$Valdistriktskod, x$Valdistriktskod), ]
 extent <- sf::st_geometry(sf::st_read(file.path(prior, "uncertainty.gpkg"), "intended_full_domain", quiet = TRUE))
-enclaves <- sf::st_read("output/coverage-2026/final-review/reference_enclaves.gpkg", "reference_enclaves", quiet = TRUE)
+enclaves <- sf::st_read(election_2026$enclaves, "reference_enclaves", quiet = TRUE)
 pins <- sf::st_point_on_surface(sf::st_geometry(enclaves))
 offshore <- sf::st_read(file.path(root, "offshore_mask_supplement.gpkg"), "offshore_decisions", quiet = TRUE)
 island_km2 <- if (stage == "offshore-only") 0 else setting$island_km2

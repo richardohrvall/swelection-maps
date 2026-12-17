@@ -390,9 +390,9 @@ Run the guarded trial, reviewed replay and exterior screen from the
 repository root. Choose new output directories for a repeat run.
 
 ```sh
-Rscript scripts/study_topology_reconstruction_2026.R <trial-dir> repair
-Rscript scripts/study_topology_reconstruction_2026.R <review-dir> retry <trial-dir>
-Rscript scripts/study_topology_reconstruction_2026.R <review-dir> outer
+Rscript scripts/studies/study_topology_reconstruction_2026.R <trial-dir> repair
+Rscript scripts/studies/study_topology_reconstruction_2026.R <review-dir> retry <trial-dir>
+Rscript scripts/studies/study_topology_reconstruction_2026.R <review-dir> outer
 ```
 
 The required packages and modules are the same as for the topology and

@@ -251,8 +251,8 @@ table("candidate_attributes_and_change_qa")
 
 ## Reproduce the evidence
 
-Run `scripts/study_reconciliation_2026.R` and
-`scripts/preview_reconciliation_2026.R` from the repository root.
+Run `scripts/studies/study_reconciliation_2026.R` and
+`scripts/studies/preview_reconciliation_2026.R` from the repository root.
 The audit reuses the saved topology and geography review outputs.
 Save SCB's public bulk ZIP to `source-evidence/TAB6420_sv.zip` in the
 new output directory. With a phase argument, run `inventory`,

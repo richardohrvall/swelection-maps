@@ -1,13 +1,13 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction",
-  "national_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "national_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 out <- args[1L]
 file <- file.path(out, "analytical_2026.gpkg")
-source <- sf::st_read("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg", "analysis", quiet = TRUE)
+source <- sf::st_read(election_2026$baseline, "analysis", quiet = TRUE)
 id <- "Valdistriktskod"
 y <- align_geography(sf::st_read(file, "analysis", quiet = TRUE), source, id)
 f <- sf::st_drop_geometry(sf::st_read(file, "reconstruction_areas", quiet = TRUE))

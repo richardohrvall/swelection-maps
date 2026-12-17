@@ -1,25 +1,25 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "territorial_reconciliation",
   "coverage_reconstruction", "exclusive_electoral_coverage", "national_electoral_coverage",
-  "production_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "production_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) <= 2L)
 out <- if (length(args)) args[1L] else "output/production-review-2026"
 include_hassleholm <- length(args) == 2L && args[2L] == "include-hassleholm"
-previous <- "output/national-coverage-2026/source-grid"
-review <- "output/final-review-2026/review-2026"
-baseline <- "data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"
-water_path <- "data/processed/reference/topografi50_water_20260908/water.gpkg"
-grid_m <- 2^-13
+previous <- election_2026$source_grid
+review <- election_2026$final_review
+baseline <- election_2026$baseline
+water_path <- election_2026$water
+grid_m <- election_2026$source_grid_m
 prior_path <- file.path(previous, "analytical_2026.gpkg")
 analytical <- file.path(out, "analysis.gpkg")
 uncertainty <- file.path(out, "uncertainty.gpkg")
 stopifnot(!any(file.exists(c(analytical, uncertainty))))
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 csv <- function(x, name) readr::write_csv(x, file.path(out, paste0(name, ".csv")))
-read <- function(file, layer) sf::st_read(file, layer, quiet = TRUE)
+read <- read_workflow_layer
 x <- read(baseline, "analysis")
 prior <- read(prior_path, "analysis")
 stopifnot(identical(sf::st_drop_geometry(x), sf::st_drop_geometry(prior)))
@@ -41,7 +41,7 @@ full_hole_index <- vapply(seq_len(nrow(residual)), function(i) {
 holes <- outline_holes[full_hole_index]
 dry <- residual$source_water_context == "no mapped surface water"
 stopifnot(sum(dry) == 4L, !anyDuplicated(full_hole_index[dry]))
-administration <- read("data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg", "kommun")
+administration <- read(election_2026$administrative, "kommun")
 admin_points <- suppressWarnings(sf::st_point_on_surface(holes))
 admin_key <- intersect(names(administration), c("kommunkod", "Kommunkod", "KOMMUNKOD"))
 stopifnot(length(admin_key) == 1L)
@@ -96,7 +96,7 @@ if (any(account$source_beyond_two_grid_cells_m2[!added & !covered_by_other_case]
 extras <- f[rep(pending[1L], sum(added)), ]
 for (nm in setdiff(names(extras), attr(extras, "sf_column"))) extras[[nm]][] <- NA
 extras$reconstruction_id <- residual$reconstruction_id[added]
-extras$event_id <- "2026-09-13"
+extras$event_id <- election_2026$event_date
 extras$source_gap_ids <- residual$source_gap_ids[added]
 extras$candidate_ids <- residual$candidate_ids[added]
 extras$area_m2 <- geo_area(holes[added])
@@ -144,7 +144,7 @@ stopifnot(all(sf::st_is_valid(analysis)), !any(sf::st_is_empty(analysis)),
 sf::st_write(analysis, analytical, "analysis", quiet = TRUE)
 f$sampled_displacement_m[completed] <- national_face_displacement(f[completed, ], x, analysis)
 domain <- coverage_dissolve_faces(c(prior_domain, holes[added]))
-sf::st_write(sf::st_sf(event_id = "2026-09-13", geometry = domain), uncertainty,
+sf::st_write(sf::st_sf(event_id = election_2026$event_date, geometry = domain), uncertainty,
              "intended_full_domain", quiet = TRUE)
 log <- f[f$evidence_class != "Original", ]
 sf::st_write(log, uncertainty, "geometry_change_log", quiet = TRUE)

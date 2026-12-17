@@ -227,14 +227,14 @@ From the repository root, using R with `sf`, `dplyr`, `tibble`, `readr`,
 `patchwork`, `ragg` and `zip`:
 
 ```sh
-Rscript scripts/diagnose_geography_2026.R output/geography-2026/analysis
-Rscript scripts/prepare_reference_water.R
-Rscript scripts/study_geography_2026.R output/geography-2026/study
-Rscript scripts/study_geography_2026.R output/geography-2026/island-pilot islands pilot
-Rscript scripts/preview_geography_2026.R
-Rscript scripts/preview_geography_2026.R output/geography-2026/island-pilot
-Rscript scripts/check_geography_masks_2026.R
-Rscript scripts/benchmark_geography_2026.R
+Rscript scripts/studies/diagnose_geography_2026.R output/geography-2026/analysis
+Rscript scripts/production/prepare_reference_water.R
+Rscript scripts/studies/study_geography_2026.R output/geography-2026/study
+Rscript scripts/studies/study_geography_2026.R output/geography-2026/island-pilot islands pilot
+Rscript scripts/studies/preview_geography_2026.R
+Rscript scripts/studies/preview_geography_2026.R output/geography-2026/island-pilot
+Rscript scripts/studies/check_geography_masks_2026.R
+Rscript scripts/studies/benchmark_geography_2026.R
 ```
 
 Use a new diagnostics directory on re-runs. The study also accepts individual

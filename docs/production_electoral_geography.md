@@ -206,25 +206,25 @@ reviews and cached water references. Use a fresh release-staging directory
 and a new publication directory. The working commands below use
 `output/release-staging-2026` and `output/production-2026/v1`.
 
-1. Run `scripts/prepare_electoral_release_2026.R` with the stage's `profiles`
+1. Run `scripts/production/prepare_electoral_release_2026.R` with the stage's `profiles`
    directory. It writes and checks the `analysis_full` name change and
    copies the approved national cartographic layer by checksum.
-2. Run `scripts/apply_analysis_land_marine_mask_2026.R` with the `profiles`
+2. Run `scripts/production/apply_analysis_land_marine_mask_2026.R` with the `profiles`
    directory. It measures each matching detached analytical component
    against the original source and terrain and records the exact masks.
-3. Run `scripts/complete_cartographic_lakes_2026.R` with the approved review
+3. Run `scripts/production/complete_cartographic_lakes_2026.R` with the approved review
    directory, the stage's `lake-complete` directory and the profile name,
    once for `map_detailed` and once for `map_regional`. Validate the resulting
-   files with `scripts/check_written_electoral_edges_2026.ps1`. Run
-   `scripts/check_completed_lake_domain_2026.R` for the same two profiles
+   files with `scripts/production/check_written_electoral_edges_2026.ps1`. Run
+   `scripts/production/check_completed_lake_domain_2026.R` for the same two profiles
    using the same arguments. Repeat with `objects` as the fourth argument
    to check the restored objects' wet interiors independently.
-4. Run `scripts/make_cartographic_candidate_2026.R` with the approved review,
+4. Run `scripts/production/make_cartographic_candidate_2026.R` with the approved review,
    profile, `scale-review`, the stage's `profiles` directory and `lake-complete`
    directory. Run it for the detailed and regional profiles. This applies
    the complete-component island safeguards and records all omissions.
-5. Run `scripts/check_written_electoral_edges_2026.ps1` on all five written
-   layers in `profiles`. Run `scripts/finalise_electoral_release_2026.R` with
+5. Run `scripts/production/check_written_electoral_edges_2026.ps1` on all five written
+   layers in `profiles`. Run `scripts/production/finalise_electoral_release_2026.R` with
    the staging directory and the new production directory. It verifies
    identifier, attribute, geometry and omission accounting, island and
    enclave anchors, exact QGIS coverage, and the directional or inherited
@@ -255,44 +255,44 @@ locally held source files. The preceding nationwide experiment provides the
 source-grid checkpoint. Its input provenance and reconstruction sequence
 are in the [national coverage documentation](national_coverage_data.md).
 
-1. Run `scripts/complete_electoral_coverage_2026.R` with a fresh output directory.
+1. Run `scripts/production/complete_electoral_coverage_2026.R` with a fresh output directory.
    Pass `include-hassleholm` after that directory to include the supported
    mixed seam. Keep the four-dry-hole version as review evidence.
-2. Run `scripts/make_electoral_profile_2026.R` for each water-derived profile
-   and the four-lake variant, then `scripts/check_written_electoral_edges_2026.ps1`
+2. Run `scripts/studies/make_electoral_profile_2026.R` for each water-derived profile
+   and the four-lake variant, then `scripts/production/check_written_electoral_edges_2026.ps1`
    for QGIS readback. Keep the first outputs and write any within-grid
-   endpoint reconciliation with `scripts/match_water_profile_edges_2026.R`.
+   endpoint reconciliation with `scripts/studies/match_water_profile_edges_2026.R`.
    The documented 2 mm detailed-map recheck uses the workspace output
    directory, the profile name, its first edge-matched directory, a
    fresh endpoint-recheck directory and `0.002` as arguments.
    A third profile-builder argument can point to an existing full
    build with the same masks and rules and update only changed districts
    and their independently clipped county domains.
-3. Run `scripts/qa_electoral_profile_2026.R` against each written candidate
-   and `scripts/audit_electoral_exterior_2026.R` against the full domain.
-   Run `scripts/check_independent_domain_balance_2026.R` for the
+3. Run `scripts/studies/qa_electoral_profile_2026.R` against each written candidate
+   and `scripts/studies/audit_electoral_exterior_2026.R` against the full domain.
+   Run `scripts/production/check_independent_domain_balance_2026.R` for the
    independent full-domain precision comparison. If a staged county
-   reference is incomplete, use `scripts/recheck_water_profile_domain_2026.R`
+   reference is incomplete, use `scripts/studies/recheck_water_profile_domain_2026.R`
    to revalidate it while preserving earlier evidence.
    If a mask comparison leaves a numerical remainder, run
-   `scripts/audit_water_mask_numerics_2026.R` with the output directory,
+   `scripts/studies/audit_water_mask_numerics_2026.R` with the output directory,
    profile name and chosen profile directory to localise it against the
    original linework. The land-profile recheck uses
-   `scripts/check_shared_mask_residues_2026.R` to validate the twelve
+   `scripts/studies/check_shared_mask_residues_2026.R` to validate the twelve
    already located remnants against the written land profile and its
    independent county mask.
    Generate the two simplification trials with
-   `scripts/simplify_electoral_map_2026.ps1`. Record their QA using
-   `scripts/qa_electoral_simplification_2026.R`.
-4. Run `scripts/audit_production_components_2026.R` to record enclave
-   decisions and then `scripts/derive_conservative_electoral_coverage_2026.R` for reproducible
-   verification or on-demand export. Run `scripts/check_longitudinal_electorate_2026.R`
+   `scripts/studies/simplify_electoral_map_2026.ps1`. Record their QA using
+   `scripts/studies/qa_electoral_simplification_2026.R`.
+4. Run `scripts/studies/audit_production_components_2026.R` to record enclave
+   decisions and then `scripts/production/derive_conservative_electoral_coverage_2026.R` for reproducible
+   verification or on-demand export. Run `scripts/studies/check_longitudinal_electorate_2026.R`
    with the separate package checkout and preserved official result archives.
-   Run `scripts/check_priority_buildings_2026.R` to screen consequential
+   Run `scripts/studies/check_priority_buildings_2026.R` to screen consequential
    class D assignments against the available building features.
-5. Run `scripts/summarise_electoral_release_2026.R` and then
-   `scripts/check_electoral_boundary_points_2026.R` and
-   `scripts/preview_electoral_release_2026.R`. Large generated files stay
+5. Run `scripts/studies/summarise_electoral_release_2026.R` and then
+   `scripts/studies/check_electoral_boundary_points_2026.R` and
+   `scripts/studies/preview_electoral_release_2026.R`. Large generated files stay
    outside Git. Keep manifest paths and SHA-256 suitable for future
    on-demand downloads and a local cache.
 

@@ -395,12 +395,12 @@ The reported assembly uses `SWELECTION_COVERAGE_WORKERS=4` and
 across districts and select the clipped-window screening path.
 
 ```sh
-Rscript scripts/study_coverage_2026.R <new-directory> all
-Rscript scripts/study_coverage_2026.R <review-directory> retry <new-directory>
-Rscript scripts/review_coverage_cases_2026.R <review-directory>
-Rscript scripts/review_coverage_cases_2026.R <review-directory> batches
-Rscript scripts/review_coverage_cases_2026.R <review-directory> enclaves
-Rscript scripts/test_coverage_analysis_2026.R <review-directory>
+Rscript scripts/studies/study_coverage_2026.R <new-directory> all
+Rscript scripts/studies/study_coverage_2026.R <review-directory> retry <new-directory>
+Rscript scripts/studies/review_coverage_cases_2026.R <review-directory>
+Rscript scripts/studies/review_coverage_cases_2026.R <review-directory> batches
+Rscript scripts/studies/review_coverage_cases_2026.R <review-directory> enclaves
+Rscript scripts/studies/test_coverage_analysis_2026.R <review-directory>
 ```
 
 Use the chosen review directory for the auxiliary case and enclave

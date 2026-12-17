@@ -250,8 +250,8 @@ geography diagnostics documented in the geography profile review.
 Use a new output directory to keep old evidence intact.
 
 ```sh
-Rscript scripts/study_topology_2026.R
-Rscript scripts/preview_topology_2026.R
+Rscript scripts/studies/study_topology_2026.R
+Rscript scripts/studies/preview_topology_2026.R
 quarto render analysis/04_review_topology_2026.qmd --output-dir ../output/topology-2026
 ```
 

@@ -1,15 +1,15 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction", "exclusive_electoral_coverage",
   "production_electoral_coverage",
-  "cartographic_profiles")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) %in% c(3L, 4L))
 review <- args[1L]
 out <- args[2L]
 profile <- args[3L]
-read <- function(file, ...) sf::st_read(file, ..., quiet = TRUE)
+read <- read_workflow_layer
 qgis <- jsonlite::fromJSON(file.path(out, paste0(profile, "_qgis.json")))
 stopifnot(isTRUE(qgis$results$IS_VALID))
 x <- read(file.path(out, paste0(profile, ".gpkg")), profile)

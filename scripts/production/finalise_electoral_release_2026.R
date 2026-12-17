@@ -1,17 +1,17 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction", "production_electoral_coverage",
-  "cartographic_profiles")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) %in% c(1L, 2L))
 stage <- args[1L]
 out <- file.path(stage, "profiles")
 lake <- file.path(stage, "lake-complete")
-prior <- "output/production-review-2026/revision-hassleholm"
-review <- "output/cartographic-review-2026"
-read <- function(file, ...) sf::st_read(file, ..., quiet = TRUE)
-csv <- function(file) readr::read_csv(file, show_col_types = FALSE)
+prior <- election_2026$analytical_review
+review <- election_2026$cartographic_review
+read <- read_workflow_layer
+csv <- read_workflow_csv
 original <- csv(file.path(prior, "release_manifest.csv"))
 settings <- cartographic_settings()
 profiles <- c("analysis_full", "analysis_land", settings$profile)
@@ -22,12 +22,12 @@ source_layer <- setNames(c("analysis", profiles[-1L]), profiles)
 stopifnot(all(file.exists(sources)))
 stopifnot(geo_sha256(sources[["analysis_full"]]) == original$sha256[original$profile == "analysis"],
   geo_sha256(sources[["analysis_land"]]) == original$sha256[original$profile == "analysis_land"])
-base <- read("data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg", "analysis")
-enclaves <- sf::st_geometry(read("output/coverage-2026/final-review/reference_enclaves.gpkg", "reference_enclaves"))
+base <- read(election_2026$baseline, "analysis")
+enclaves <- sf::st_geometry(read(election_2026$enclaves, "reference_enclaves"))
 pins <- sf::st_point_on_surface(enclaves)
 islands <- cartographic_island_anchors()
 offshore <- read(file.path(review, "offshore_mask_supplement.gpkg"), "water_mask_supplement")
-lake_areas <- csv("data/processed/reference/topografi50_water_20260908/lake_areas.csv")
+lake_areas <- csv(file.path(election_2026$water_cache, "lake_areas.csv"))
 if (length(args) == 2L) stopifnot(!file.exists(args[2L]))
 
 # The output sequence must be an exact subsequence of source polygon parts
@@ -102,7 +102,7 @@ qa_rows <- lapply(profiles, function(profile) {
     !anyNA(official_order), same_geography_attributes(base[official_order, ], after),
     identical(after$Valdistriktskod, before$Valdistriktskod),
     all(sf::st_geometry_type(after) == "MULTIPOLYGON"))
-  check <- district_qa(after, profile)
+  check <- district_qa(after, profile, expected_n = election_2026$expected_districts, id_col = election_2026$district_col)
   qgis <- jsonlite::fromJSON(file.path(out, paste0(profile, "_qgis.json")))
   stopifnot(isTRUE(qgis$results$IS_VALID))
   direction <- directional_evidence(profile)
@@ -169,13 +169,11 @@ copy <- function(paths, dest) {
 }
 packages <- file.path(out, qa$file)
 copy(packages, release)
-stopifnot(identical(unname(vapply(file.path(release, qa$file), geo_sha256, character(1))), qa$checksum_sha256))
+verify_release_packages(release, qa)
 support <- file.path(release, "evidence")
 dir.create(support)
-old <- c("uncertainty.gpkg", "enclave_uncertainty.gpkg", "geometry_change_log.csv", "district_quality.csv",
-  "district_quality_ranked.csv", "uncertainty_review_overrides.csv", "source_checksums.csv", "support_checksums.csv",
-  "analysis_qa.csv", "independent_domain_precision_balance.csv")
-prior_land <- c("analysis_land_county_domain.csv", "analysis_land_shared_residues_qa.csv", "analysis_land_residual_reuse_evidence.csv")
+old <- election_2026$archived_release_evidence
+prior_land <- election_2026$archived_land_evidence
 current <- list.files(out, pattern = "(_mask_delta[.]gpkg|_qgis[.]json|_changed_district_parts[.]csv|_offshore_evidence[.]csv|_island_anchors[.]csv|_independent_domain[.]csv)$", full.names = TRUE)
 lake_checks <- list.files(lake, pattern = "(_completed_lakes[.]csv|_lake_changes[.]csv|_lake_directional[.]csv|_lake_object_checks[.]csv)$", full.names = TRUE)
 copy(c(file.path(prior, old), file.path(prior, "junction-rechecked", prior_land), current, lake_checks,
@@ -185,12 +183,12 @@ readr::write_csv(data.frame(path = file.path("evidence", basename(files)), bytes
   sha256 = unname(vapply(files, geo_sha256, character(1)))), file.path(release, "evidence_checksums.csv"))
 source_provenance <- csv(file.path(prior, "source_checksums.csv"))
 manifest <- qa |>
-  dplyr::mutate(event_date = "2026-09-13", election_kind = "ordinary", district_type = "ordinary",
-    geography_level = "district", version = "2026-v1", status = "production", intended_default = profile == "analysis_land",
+  dplyr::mutate(event_date = election_2026$event_date, election_kind = "ordinary", district_type = "ordinary",
+    geography_level = "district", version = election_2026$release_version, status = "production", intended_default = profile == "analysis_land",
     provider = "Valmyndigheten", source_archive = basename(source_provenance$path[1L]),
     source_archive_sha256 = source_provenance$sha256[1L],
-    administrative_vintage = "2026-09-11", water_provider = ifelse(profile == "analysis_full", NA, "Lantmäteriet Topografi 50"),
-    water_vintage = ifelse(profile == "analysis_full", NA, "2026-09-08"),
+    administrative_vintage = election_2026$administrative_vintage, water_provider = ifelse(profile == "analysis_full", NA, "Lantmäteriet Topografi 50"),
+    water_vintage = ifelse(profile == "analysis_full", NA, election_2026$water_vintage),
     uncertainty = "evidence/uncertainty.gpkg", release_qa = "evidence/release_qa.csv") |>
   dplyr::select(profile, layer, file, version, status, intended_default, event_date, election_kind,
     district_type, geography_level, provider, source_archive, source_archive_sha256,

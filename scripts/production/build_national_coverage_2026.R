@@ -1,8 +1,8 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "territorial_reconciliation", "topology_reconstruction",
-  "coverage_reconstruction", "municipal_coverage", "exclusive_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "coverage_reconstruction", "municipal_coverage", "exclusive_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 out <- if (length(args)) args[1L] else "output/national-coverage-2026"
 stage <- if (length(args) > 1L) args[2L] else "all"
@@ -11,9 +11,9 @@ domain_lines <- if (length(args) > 3L) args[4L] else "source"
 stopifnot(stage %in% c("all", "network", "assign", "resume"),
           domain_lines %in% c("source", "include-dry"))
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
-prod <- "data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"
-admin <- "data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg"
-evidence <- "output/topology-2026/anomaly_evidence.gpkg"
+prod <- election_2026$baseline
+admin <- election_2026$administrative
+evidence <- election_2026$topology_evidence
 checkpoint <- file.path(out, "network.rds")
 x <- sf::st_read(prod, "analysis", quiet = TRUE)
 m <- sf::st_read(admin, "kommun", quiet = TRUE)
@@ -34,13 +34,13 @@ if (stage %in% c("all", "network")) {
 if (stage %in% c("all", "assign", "resume")) {
   start <- proc.time()[["elapsed"]]
   layer <- file.path(out, "analytical_2026.gpkg")
-  stopifnot(!file.exists(layer), nrow(x) == 6312, !anyDuplicated(x$Valdistriktskod))
+  stopifnot(!file.exists(layer), nrow(x) == election_2026$expected_districts, !anyDuplicated(x$Valdistriktskod))
   network <- readRDS(checkpoint)
   overlap <- sf::st_read(evidence, "overlap", quiet = TRUE)
-  water <- "data/processed/reference/topografi50_water_20260908/water.gpkg"
+  water <- election_2026$water
   f <- if (stage == "resume") {
     pending <- readRDS(file.path(out, "face_decisions_checkpoint.rds"))
-    finish_national_faces(pending, x$Valdistriktskod, water, "2026-09-13")
+    finish_national_faces(pending, x$Valdistriktskod, water, election_2026$event_date)
   } else {
     assign_national_faces(network$geometry, x, m, gaps, overlap, water, out,
                           grid_m = if (is.null(network$grid_m)) 0 else network$grid_m)
@@ -48,7 +48,7 @@ if (stage %in% c("all", "assign", "resume")) {
   message("Dissolving assigned faces into districts")
   analysis <- reassemble_national_faces(f, x)
   stopifnot(identical(sf::st_drop_geometry(x), sf::st_drop_geometry(analysis)))
-  domain <- sf::st_sf(event_id = "2026-09-13", geometry = coverage_dissolve_faces(sf::st_geometry(f)))
+  domain <- sf::st_sf(event_id = election_2026$event_date, geometry = coverage_dissolve_faces(sf::st_geometry(f)))
   sf::st_write(analysis, layer, "analysis", quiet = TRUE)
   sf::st_write(domain, layer, "coverage_domain", quiet = TRUE)
   message("Measuring sampled displacement on dispute footprints")
@@ -74,7 +74,7 @@ if (stage %in% c("all", "assign", "resume")) {
   readr::write_csv(tibble::tibble(path = inputs, sha256 = vapply(inputs, geo_sha256, character(1))),
                    file.path(out, "inputs.csv"))
   raw_paths <- c("data/raw/valmyndigheten/2026/valdistrikt/nationwide/valdistrikt-riket-2026.zip",
-    "data/raw/valmyndigheten/2026/valdistrikt/nationwide/valdistrikt-riket-2026.geojson",
+    election_2026$original,
     "data/raw/valmyndigheten/2026/comparability/valdistrikt-jamforelser-mellan-2022-och-2026.xlsx",
     admin, water)
   provenance <- file.path(out, "source_provenance.csv")

@@ -254,8 +254,8 @@ the polygonised domain with zero measured symmetric difference.
 [Hybrid partition QA](partition_qa.csv)
 
 ```bash
-Rscript scripts/study_exclusive_coverage_2026.R <new-output-directory>
-Rscript scripts/test_exclusive_coverage_2026.R <new-output-directory>
+Rscript scripts/studies/study_exclusive_coverage_2026.R <new-output-directory>
+Rscript scripts/studies/test_exclusive_coverage_2026.R <new-output-directory>
 ```
 
 Run QGIS `native:coveragevalidate` with `GAP_WIDTH=0` on

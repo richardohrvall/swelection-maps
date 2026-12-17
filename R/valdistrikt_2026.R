@@ -48,7 +48,7 @@ district_qa <- function(x, stage, expected_n = 6312L,
   result
 }
 
-read_valdistrikt_analysis <- function(path, expected_n = 6312L) {
+read_electoral_districts <- function(path, expected_n, id_col) {
   districts <- sf::st_read(path, quiet = TRUE, stringsAsFactors = FALSE)
 
   if (is.na(sf::st_crs(districts))) {
@@ -58,21 +58,28 @@ read_valdistrikt_analysis <- function(path, expected_n = 6312L) {
     districts <- sf::st_transform(districts, 3006)
   }
 
-  source_ids <- districts$Valdistriktskod
+  if (!id_col %in% names(districts)) {
+    stop("The source must supply a district identifier in ", id_col, ".", call. = FALSE)
+  }
+  source_ids <- districts[[id_col]]
   source_attributes <- names(sf::st_drop_geometry(districts))
   source_n <- nrow(districts)
 
   districts <- repair_invalid_geometries(districts)
 
   if (!identical(source_attributes, names(sf::st_drop_geometry(districts))) ||
-      !identical(source_ids, districts$Valdistriktskod) ||
+      !identical(source_ids, districts[[id_col]]) ||
       source_n != nrow(districts)) {
     stop("Source attributes or district identities changed during repair.",
          call. = FALSE)
   }
 
-  district_qa(districts, "analysis", expected_n = expected_n)
+  district_qa(districts, "analysis", expected_n = expected_n, id_col = id_col)
   districts
+}
+
+read_valdistrikt_analysis <- function(path, expected_n = 6312L) {
+  read_electoral_districts(path, expected_n, "Valdistriktskod")
 }
 
 sql_text <- function(x) {

@@ -1,9 +1,8 @@
 # Data layout
 
-Data are grouped first by provider and then, where relevant, by election year.
-Source filenames and file contents are preserved, while directory structure may 
-be organised for clarity, so that later processing and longitudinal crosswalks 
-remain auditable.
+Source data are grouped by provider and, where relevant, by election year.
+Keep raw names and contents fixed so later processing and crosswalks remain
+auditable. [Workflow and directory layout](../docs/workflow.md)
 
 ### Data providers and roles
 
@@ -61,9 +60,24 @@ nationwide district table is under `reference-tables/`. The preliminary and
 superseding 2022–2026 comparison releases are under `comparability/`.
 
 The compiled 2026 district GeoPackage under `data/processed/valmyndigheten/`
-is the production baseline. The geography study writes candidates and its QA
-under `output/geography-2026/`. Reusable reference-water caches belong under
-`data/processed/reference/`. [Geography profiles](../docs/geography_profiles.md)
+is the validity-only source baseline when read at layer `analysis`. The
+other layers in that file are early cartographic products. The canonical
+release lives in `output/production-2026/v1/` with a checksum manifest and
+the QA and uncertainty evidence. Working builds and studies live in other
+named `output/` directories. [Production methods](../docs/production_electoral_geography.md)
+
+## Reusable derived inputs
+
+- `data/processed/reference/` holds reusable, dated reference caches. The 2026
+  water cache records the source fingerprint, extraction metadata, repairs
+  and complete lake areas by `vattenytaid`.
+- `data/processed/comparability/` holds the official, source-specific
+  comparability tables and QA. Preserve its separate data model and its
+  [download inventory](comparability-downloads.csv). [Comparability dictionary](comparability.md)
+- `output/production-*/<version>/evidence/` holds released source checksums,
+  QA, area measures and uncertainty ledgers. Keep study checkpoints needed
+  to reproduce those products. Review the dependency and removal inventories
+  before reclaiming storage.
 
 ## Legacy and uncertain files
 

@@ -308,11 +308,11 @@ ggplot() +
    comparisons and any later cross-election edits separately auditable.
    Start with small pilots of independently verified source vintages
    and then widen coverage by election and geographic level.
-   [Roadmap](../../docs/roadmap.md) · [Conservative and land profile generator](../../scripts/derive_national_coverage_profile.R)
+   [Roadmap](../../docs/roadmap.md) · [Conservative and land profile generator](../../scripts/studies/derive_national_coverage_profile.R)
 
-Reproduce the 2026 review with `scripts/final_review_2026.R` and
-`scripts/audit_final_gap_cases_2026.R`. Run the 2022 joint workflow
-with `scripts/pilot_longitudinal_2022.R` and
-`scripts/audit_longitudinal_cases_2022.R`. Run QGIS
+Reproduce the 2026 review with `scripts/studies/final_review_2026.R` and
+`scripts/studies/audit_final_gap_cases_2026.R`. Run the 2022 joint workflow
+with `scripts/studies/pilot_longitudinal_2022.R` and
+`scripts/studies/audit_longitudinal_cases_2022.R`. Run QGIS
 `native:coveragevalidate` with gap width zero on the two written
 district layers.

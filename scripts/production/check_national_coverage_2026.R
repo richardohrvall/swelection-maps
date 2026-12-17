@@ -1,16 +1,16 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "territorial_reconciliation", "topology_reconstruction",
   "coverage_reconstruction", "municipal_coverage", "exclusive_electoral_coverage",
-  "national_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "national_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 out <- if (length(args)) args[1L] else "output/national-coverage-2026"
 stage <- if (length(args) > 1L) args[2L] else "all"
 id <- "Valdistriktskod"
-prod <- "data/processed/valmyndigheten/2026/valdistrikt_2026.gpkg"
-ev <- "output/topology-2026/anomaly_evidence.gpkg"
-water <- "data/processed/reference/topografi50_water_20260908/water.gpkg"
+prod <- election_2026$baseline
+ev <- election_2026$topology_evidence
+water <- election_2026$water
 b <- sf::st_read(prod, "analysis", quiet = TRUE)
 expected_path <- file.path(out, "independent_domain.rds")
 write <- function(x, name) {
@@ -168,7 +168,7 @@ if (stage %in% c("all", "districts")) {
   anchors <- review_island_anchors()
   code_list <- function(z) coverage_ids(match_island_anchors(z, anchors), z[[id]])
   write(dplyr::mutate(anchors, baseline = code_list(b), analytical = code_list(y)), "island_anchors")
-  enclaves <- sf::st_read("output/coverage-2026/final-review/reference_enclaves.gpkg",
+  enclaves <- sf::st_read(election_2026$enclaves,
                           "reference_enclaves", quiet = TRUE)
   pin <- suppressWarnings(sf::st_point_on_surface(sf::st_geometry(enclaves)))
   write(dplyr::mutate(sf::st_drop_geometry(enclaves),

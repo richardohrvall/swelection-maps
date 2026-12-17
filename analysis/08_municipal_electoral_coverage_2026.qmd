@@ -401,14 +401,14 @@ such as `pilot_geographies.gpkg|layername=municipal`. The QA script reads
 the first three QGIS outputs for the district edge summary.
 
 ```bash
-Rscript scripts/study_municipal_coverage_2026.R <new-output-dir>
-Rscript scripts/audit_previous_coverage_2026.R <new-output-dir>
+Rscript scripts/studies/study_municipal_coverage_2026.R <new-output-dir>
+Rscript scripts/studies/audit_previous_coverage_2026.R <new-output-dir>
 # Run the independent QGIS checks described above.
-Rscript scripts/test_municipal_coverage_2026.R <new-output-dir>
-Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> ownership
-Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> benchmark
-Rscript scripts/test_municipal_coverage_2026.R <new-output-dir> footprints
-Rscript scripts/check_municipal_pilot_domains_2026.R <new-output-dir>
+Rscript scripts/studies/test_municipal_coverage_2026.R <new-output-dir>
+Rscript scripts/studies/test_municipal_coverage_2026.R <new-output-dir> ownership
+Rscript scripts/studies/test_municipal_coverage_2026.R <new-output-dir> benchmark
+Rscript scripts/studies/test_municipal_coverage_2026.R <new-output-dir> footprints
+Rscript scripts/studies/check_municipal_pilot_domains_2026.R <new-output-dir>
 ```
 
 Render this document with `SWELECTION_MUNICIPAL_REVIEW` set to the

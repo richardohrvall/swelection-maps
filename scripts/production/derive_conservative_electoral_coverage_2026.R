@@ -1,7 +1,7 @@
-for (module in c("geography_candidates", "geography_diagnostics", "coverage_reconstruction",
-  "exclusive_electoral_coverage", "national_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("geography_candidates", "geography_diagnostics", "coverage_reconstruction",
+  "exclusive_electoral_coverage", "national_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) %in% c(1L, 2L))
 out <- args[1L]

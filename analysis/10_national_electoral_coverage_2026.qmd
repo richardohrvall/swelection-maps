@@ -309,12 +309,12 @@ layers and decision data can be reviewed without changing the existing
 production profile.
 
 ```bash
-Rscript scripts/build_national_coverage_2026.R <output> all 0.0001220703125
-Rscript scripts/check_national_coverage_2026.R <output>
-Rscript scripts/assess_national_coverage_2026.R <output>
-Rscript scripts/document_domain_residuals_2026.R <output>
-Rscript scripts/derive_national_coverage_profile.R <output> conservative <new.gpkg>
-Rscript scripts/derive_national_coverage_profile.R <output> analysis_land <new-land.gpkg>
+Rscript scripts/production/build_national_coverage_2026.R <output> all 0.0001220703125
+Rscript scripts/production/check_national_coverage_2026.R <output>
+Rscript scripts/production/assess_national_coverage_2026.R <output>
+Rscript scripts/production/document_domain_residuals_2026.R <output>
+Rscript scripts/studies/derive_national_coverage_profile.R <output> conservative <new.gpkg>
+Rscript scripts/studies/derive_national_coverage_profile.R <output> analysis_land <new-land.gpkg>
 ```
 
 Validate `analysis` from the written GeoPackage with QGIS

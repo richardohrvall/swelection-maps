@@ -5,9 +5,9 @@
 This repository contains reproducible workflows for processing, cleaning,
 harmonising, and mapping Swedish election geographies and election results.
 
-The immediate priority is the 2026 election. Later stages will extend the
-workflow to earlier elections and develop crosswalks between election districts
-over time and to other small-area geographies such as DeSO.
+The approved 2026 release is the reference for historical production. Extend
+the workflow to earlier elections before deriving spatial crosswalks between
+districts or to other small-area geographies such as DeSO.
 
 ## Main principles
 
@@ -17,8 +17,16 @@ over time and to other small-area geographies such as DeSO.
 - Prefer modern dplyr syntax.
 - Keep code readable and modular.
 - Reusable functions should go in `R/`.
+- Keep election-specific paths and metadata in `config/` and active spatial
+  entry points in `scripts/production/`. The official comparability build
+  remains an independent script. Keep study replay scripts in `scripts/studies/`.
+- Run scripts from the repository root. Start a review with the read-only
+  `Rscript scripts/production/check_project.R`; rebuild only the affected stage.
 - Exploratory and diagnostic work should go in `analysis/` as Quarto `.qmd` files.
 - Generated outputs should go in `output/` or `data/processed/`, not in `data/raw/`.
+- Preserve approved outputs by version. The canonical 2026 release is
+  `output/production-2026/v1/`; take its file names and SHA-256 values from the
+  manifest. Keep its QA and uncertainty evidence with the release.
 
 ## Raw data
 

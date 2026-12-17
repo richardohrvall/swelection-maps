@@ -1,24 +1,24 @@
-for (module in c("valdistrikt_2026", "reference_water", "geography_diagnostics",
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction", "production_electoral_coverage",
-  "cartographic_profiles", "marine_margin")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+  "cartographic_profiles", "marine_margin"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 out <- args[1L]
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 dst <- file.path(out, "analysis_land.gpkg")
 stopifnot(!file.exists(dst))
-prior <- "output/production-review-2026/revision-hassleholm"
-review <- "output/cartographic-review-2026"
-raw <- "data/raw/valmyndigheten/2026/valdistrikt/nationwide/valdistrikt-riket-2026.geojson"
-mark <- "data/raw/lantmateriet/topografi50/mark_sverige/mark_sverige.gpkg"
-cache <- "data/processed/reference/topografi50_water_20260908/water.gpkg"
-admin <- "data/raw/lantmateriet/kommun-lan-rike_aktuell/kommun-lan-rike_aktuell.gpkg"
-read <- function(file, ...) sf::st_read(file, ..., quiet = TRUE)
+prior <- election_2026$analytical_review
+review <- election_2026$cartographic_review
+raw <- election_2026$original
+mark <- election_2026$mark
+cache <- election_2026$water
+admin <- election_2026$administrative
+read <- read_workflow_layer
 land <- read(file.path(prior, "junction-rechecked/analysis_land.gpkg"), "analysis_land")
 extent <- sf::st_geometry(read(file.path(prior, "uncertainty.gpkg"), "intended_full_domain"))
-enclave <- sf::st_geometry(read("output/coverage-2026/final-review/reference_enclaves.gpkg", "reference_enclaves"))
+enclave <- sf::st_geometry(read(election_2026$enclaves, "reference_enclaves"))
 reference <- read(file.path(review, "offshore_mask_supplement.gpkg"), "water_mask_supplement")
 reference$area_m2 <- geo_area(sf::st_geometry(reference))
 parts <- marine_margin_fragments(land, "Valdistriktskod")

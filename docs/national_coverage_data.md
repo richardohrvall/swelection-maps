@@ -1,6 +1,8 @@
 # Nationwide analytical coverage and uncertainty data
 
-The candidate release is built in `output/national-coverage-2026/source-grid/`.
+The reusable analytical reconstruction checkpoint sits in
+`output/national-coverage-2026/source-grid/`. The approved five-profile
+release is under `output/production-2026/v1/`.
 The files in the parent directory and its edge-only correction
 directories document a rejected assignment trial. Each
 district code is character data. Join it with the electoral event,

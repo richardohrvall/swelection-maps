@@ -1,11 +1,11 @@
-for (module in c("geography_candidates", "geography_diagnostics", "coverage_reconstruction",
-  "exclusive_electoral_coverage")) {
-  source(file.path("R", paste0(module, ".R")), encoding = "UTF-8")
-}
+source("R/project_workflow.R", encoding = "UTF-8")
+source("config/election_2026.R", encoding = "UTF-8")
+source_workflow_modules(c("geography_candidates", "geography_diagnostics", "coverage_reconstruction",
+  "exclusive_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 out <- args[1L]
-reference <- readRDS("output/national-coverage-2026/source-grid/independent_domain.rds")$intended
+reference <- readRDS(file.path(election_2026$source_grid, "independent_domain.rds"))$intended
 full <- sf::st_read(file.path(out, "analysis.gpkg"), "analysis", quiet = TRUE)
 candidate <- coverage_dissolve_faces(sf::st_geometry(full))
 rows <- lapply(c(2^-13, 2^-10), function(grid_m) {
