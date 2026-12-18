@@ -4,6 +4,8 @@ Run project commands from the repository root. The official comparability
 build remains `scripts/process_comparability.R`. The 2026 geography entry
 points live in `scripts/production/`; `config/election_2026.R` names the
 local inputs, election metadata, cache vintages and canonical release.
+The 2022 release uses `config/election_2022.R` and the
+[2022 staging, acceptance and publication workflow](production_2022.md).
 
 | Location | Role |
 |---|---|
@@ -15,7 +17,9 @@ local inputs, election metadata, cache vintages and canonical release.
 | `data/processed/valmyndigheten/`, `data/processed/comparability/` | Validity-only source baseline and official comparability tables. |
 | `data/processed/reference/` | Dated reusable reference caches and source metadata. |
 | `output/production-2026/v1/` | Canonical 2026 GeoPackages, checksums and `evidence/` directory. |
+| `output/production-2022/v1/` | Canonical 2022 GeoPackages, checksums and `evidence/` directory. |
 | `output/release-staging-2026/`, other `output/` directories | Staging, retained checkpoints, diagnostic tables, experimental geometries and rendered reports. |
+| `output/release-staging-2022/` | Candidate profiles, independent QA and 2022–2026 comparison. |
 | `docs/`, `data/*.md` | Methodology and data dictionaries. |
 
 ## Dependency order
@@ -49,7 +53,8 @@ Rscript scripts/review_output_storage.R
 ```
 
 The project check verifies local replay inputs, R syntax, a shared-lake
-fixture and file checksums. The inventory and retention review write to
+fixture and file checksums for the available production releases. The
+inventory and retention review write to
 `output/cleanup-inventory/`. Its configured replay inputs are explicit.
 Static references are advisory because some study filenames and destinations
 are resolved from command-line arguments and checkpoints.
@@ -68,3 +73,14 @@ Retain leading zeros and original identifiers. Verify election-specific
 memberships before deriving higher levels and keep collection districts out
 of the polygon layer. Evaluate geometric continuity independently of code
 stability or official result comparability.
+
+Before historical profile acceptance, audit total land coverage using
+the same documented water mask for both archive imports and analytical
+products. Compare territorial unions in both directions. Check losses
+within each election before interpreting cross-year differences.
+Screen separate land components and coastal footprints by mapped land,
+building context, and intended profile thresholds. Use dated sources
+to distinguish physical shoreline changes from archive differences.
+Record supported additions and unresolved assignments spatially.
+Reuse unaffected tile QA after a bounded amendment.
+[2022 worked example and replay commands](production_2022.md#final-candidate-and-longitudinal-land-audit)

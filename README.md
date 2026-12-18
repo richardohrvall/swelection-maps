@@ -15,12 +15,20 @@ classification `oförändrat` can include boundary changes.
 - [Official district comparability data and R examples](data/comparability.md)
 - [2026 geography profiles, diagnostics and study workflow](docs/geography_profiles.md)
 - [2026 production profiles and reproduction](docs/production_electoral_geography.md)
+- [2022 production profiles, provenance and documented land differences](docs/production_2022.md)
 
-The canonical local release is `output/production-2026/v1/`. Its manifest
-identifies each of the five layers and its SHA-256. `analysis_land` is the
-intended analytical default for future `swelections` integration.
+| General election | Canonical local release | Ordinary geographic districts |
+|---|---|---:|
+| 2026 | `output/production-2026/v1/` | 6,312 |
+| 2022 | `output/production-2022/v1/` | 6,264 |
+
+Each release provides five GeoPackages, a SHA-256 manifest and a
+checksummed `evidence/` directory. `analysis_land` is the intended
+analytical default for future `swelections` integration.
 `analysis_full` includes the full reconstructed extent. The three `map_*`
-layers are for visualisation. Run the read-only project check from the root.
+layers are for visualisation. Git tracks the workflow and documentation.
+The canonical packages and underlying source files are stored locally.
+Run the read-only project check from the root.
 
 ```sh
 Rscript scripts/production/check_project.R

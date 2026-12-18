@@ -1,6 +1,6 @@
 # Read-only preflight. Run from the repository root.
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2026.R", encoding = "UTF-8")
+source("config/election_2022.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "coverage_reconstruction", "exclusive_electoral_coverage", "cartographic_profiles"))
 
@@ -20,15 +20,27 @@ stopifnot(identical(manifest$profile, expected), all(manifest$event_date == conf
   all(qa$epsg == config$epsg), all(qa$exact_qgis_edges))
 print(verify_release_packages(config$release, manifest), row.names = FALSE)
 
-evidence <- read_workflow_csv(file.path(config$release, "evidence_checksums.csv"))
-stopifnot(!anyDuplicated(evidence$path), all(grepl("^evidence/[^/]+$", evidence$path)))
-paths <- file.path(config$release, evidence$path)
-stopifnot(all(file.exists(paths)), all(file.info(paths)$size == evidence$bytes),
-  all(vapply(paths, geo_sha256, character(1L)) == evidence$sha256))
+evidence <- verify_release_evidence(config$release)
 
 sources <- read_workflow_csv(file.path(config$release, "evidence", "source_checksums.csv"))
 official <- sources[match(c(config$original, config$comparability), sources$path), ]
 stopifnot(!anyNA(official$path), all(vapply(official$path, geo_sha256, character(1L)) == official$sha256))
+
+if (dir.exists(election_2022$release)) {
+  release <- election_2022$release
+  actual <- read_workflow_csv(file.path(release, "release_manifest.csv"))
+  accepted <- read_workflow_csv(file.path(release, "evidence/approved_candidate_release_manifest.csv"))
+  qa_2022 <- read_workflow_csv(file.path(release, "evidence/release_qa.csv"))
+  stopifnot(identical(actual$profile, expected), all(actual$event_date == election_2022$event_date),
+    all(actual$status == "production"), identical(actual$profile[actual$intended_default], "analysis_land"),
+    all(actual$qa_pass), all(actual$district_ids == election_2022$expected_districts),
+    all(qa_2022$exact_qgis_edges), identical(actual$checksum_sha256, accepted$checksum_sha256))
+  print(verify_release_packages(release, actual), row.names = FALSE)
+  support <- verify_release_evidence(release)
+  original <- read_workflow_csv(file.path(release, "evidence/source_checksums.csv"))
+  stopifnot(all(vapply(original$path, geo_sha256, character(1L)) == original$sha256))
+  cat(nrow(support), "2022 release evidence checksums and", nrow(original), "2022 source checksums verified.\n")
+}
 
 # Two districts share an edge. A lake cuts through it and removes exactly 1 m².
 rect <- function(x, y, x1, y1) sf::st_polygon(list(rbind(c(x, y), c(x1, y), c(x1, y1), c(x, y1), c(x, y))))
@@ -46,4 +58,4 @@ imported <- read_electoral_districts(fixture, 2L, "Valdistriktskod")
 stopifnot(same_geography_attributes(test, imported),
   identical(sf::st_as_binary(sf::st_geometry(test)), sf::st_as_binary(sf::st_geometry(imported))))
 cat(length(required), "local replay paths,", length(files), "parseable R files and", nrow(evidence),
-  "release evidence checksums verified. Official source and comparability hashes match. Import and shared-lake regressions passed.\n")
+  "2026 release evidence checksums verified. Official source and comparability hashes match. Import and shared-lake regressions passed.\n")

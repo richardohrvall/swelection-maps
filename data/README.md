@@ -66,6 +66,12 @@ release lives in `output/production-2026/v1/` with a checksum manifest and
 the QA and uncertainty evidence. Working builds and studies live in other
 named `output/` directories. [Production methods](../docs/production_electoral_geography.md)
 
+The canonical 2022 release is `output/production-2022/v1/`. Its
+manifest identifies the approved profiles, the 21 official county
+sources and the retained validity-only 2022 source import. Its evidence
+also records the remaining common-mask land differences between the
+elections. [2022 production methods](../docs/production_2022.md)
+
 ## Reusable derived inputs
 
 - `data/processed/reference/` holds reusable, dated reference caches. The 2026

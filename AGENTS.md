@@ -24,9 +24,35 @@ districts or to other small-area geographies such as DeSO.
   `Rscript scripts/production/check_project.R`; rebuild only the affected stage.
 - Exploratory and diagnostic work should go in `analysis/` as Quarto `.qmd` files.
 - Generated outputs should go in `output/` or `data/processed/`, not in `data/raw/`.
-- Preserve approved outputs by version. The canonical 2026 release is
-  `output/production-2026/v1/`; take its file names and SHA-256 values from the
-  manifest. Keep its QA and uncertainty evidence with the release.
+- Preserve approved outputs by version. The canonical releases are
+  `output/production-2026/v1/` and `output/production-2022/v1/`.
+  Take file names and SHA-256 values from each release manifest and
+  keep the QA and uncertainty evidence with the release.
+
+For routine production processing, reuse validated functions,
+configurations and acceptance criteria.
+
+Do not reopen methodological decisions or undertake extensive
+exploratory investigations unless a material quality issue arises.
+
+If an established workflow fails, document the failure and preserve
+checkpoints for subsequent targeted investigation.
+
+Never relax acceptance criteria merely to complete a production run.
+
+For historical election processing, prefer established and
+validated workflows over new methodological experiments.
+
+Reuse existing functions, configuration templates, intermediate
+results and automated quality checks.
+
+If unexpected source-specific problems require methodological
+decisions, document them and pause for review rather than
+introducing new assumptions or conducting extensive exploratory
+processing.
+
+Quality and acceptance criteria must remain identical regardless
+of the model used.
 
 ## Raw data
 

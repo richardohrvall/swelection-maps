@@ -273,6 +273,62 @@ cell.
   a documented local decision on the 2026 line.
   [Final review](../analysis/11_final_review_and_longitudinal_pilot.qmd)
 
+## GEO-008 · 2022 county seams and unallocated territory
+
+- **Evidence** · The full candidate passes exact shared-edge validation and
+  has zero positive-area joins between district interiors. The independent
+  domain overlay reports 573.91 m² missing and an excess of 128.47 m².
+  There are 506 unallocated faces totalling 448.05 m². A separate set of
+  570 dry source holes totalling 1.089 km² is outside the provisional
+  intended domain and pending review. Among the latter, 291 touch
+  districts in more than one county.
+- **Targeted completion** · All 506 unallocated faces and all 570 dry
+  voids now have documented inferred assignments in the candidate.
+  Keep the original county geometry and the small independently measured
+  domain residue for review. Four substantial double claims were changed
+  after comparison of both neighbouring reference vintages. For the
+  1.09 km² face claimed by `24040104` and `24800330`, the candidate
+  allocates 0.921 km² to the 2022 Umeå claimant and retains 0.171 km²
+  in Vindeln. Class D records the estimate, conflicting references and
+  the dated administrative or electoral line needed to verify it.
+  The independent full-domain check has zero residual core area at
+  2 mm following the dry seam amendment.
+  [2022 candidate workflow and findings](production_2022.md)
+
+## GEO-009 · Gotska Sandön absent from the archived 2022 county coverage
+
+- **Evidence** · The Gotska Sandön anchor is roughly 41 km from the closest
+  2022 source district polygon. The approved 2026 land profile includes the
+  anchor in Fårö `09800401`. In 2022 Länsstyrelsen documented the island as
+  the property Gotland Fårö Gotska Sandön 1:1. This establishes that land
+  was present and supports looking for a Fårö territorial connection.
+  [Länsstyrelsen heritage programme](https://www.lansstyrelsen.se/gotland/om-oss/vara-tjanster/publikationer/2022/vardprogram-gotska-sandon-viss-bebyggelse-2022.html)
+- **Targeted completion** · The candidate adds the 36.68 km² land
+  footprint as an inferred Fårö assignment in class D. The 2018 and 2024
+  geographic archives also omit the island. The 2022 property record,
+  the 2025 district review and the 2026 electoral geography jointly
+  support the reconstruction. The inferred assignment is accepted for
+  the candidate. A 2022 decision remains relevant to historical verification
+  and any associated offshore extent.
+  [2022 candidate workflow and findings](production_2022.md)
+
+## GEO-010 · Land omitted from one of the electoral archives
+
+- **Evidence** · Blå Jungfrun and Runnö Rödskär are absent from the
+  archived 2022 geometries before reconstruction and water clipping.
+  The final candidate restores both with class D assignments. Their
+  thresholds in the detailed, regional and national profiles are
+  checked against the land footprint. The common-mask comparison also
+  finds other omitted islands and coastal land.
+- **Candidate v1** · All 75 reviewed land components are represented.
+  Malören is assigned to Ytterbyn and Tjärven to Vätö in class D.
+  Historical splits are retained where directly supported by earlier
+  geographic sources and the neighbouring 2022 wards. Keep the
+  roughly 44,587 m² undated shoreline extension at Knösen and the
+  larger coastal differences at Trelleborg and Falsterbonäset as
+  explicit evidence for longitudinal review.
+  [2022 land coverage audit and candidate](production_2022.md#production-candidate-v1)
+
 ## COMP-003 · Comparability criteria across releases
 
 - **Scope** · Ordinary and collection districts, historical weighted
@@ -338,3 +394,20 @@ cell.
 - **Follow-up** · Reuse the complete object and evidence-based marine
   rules on dated reference layers in the historical workflow. Review
   newly encountered ribbon shapes using their source evidence.
+
+## CARTO-002 · 2022 shoreline candidates and exact edge flags
+
+- **Evidence** · The detailed cartographic candidate has two flagged
+  districts after joint endpoint matching. The flagged length is 56.49 m
+  and the independently measured positive overlap is about 0.000024 m².
+  The regional and national candidates pass the exact edge check after
+  the same submillimetre endpoint policy. Their unresolved narrow
+  components are recorded separately from logged island omissions.
+- **Targeted completion** · The bounded local endpoint adjustments and
+  the explicit sub-grid mask treatment address the shared shoreline
+  junction between `06040103` and `06870110`. At Strömstad the
+  nautical chart places the `14860104` footprint at sea along the
+  unmapped margin. The candidate omits it from water-derived profiles.
+  The inland `17650509` case has no mapped sea evidence and stays
+  in the profiles. Preserve both diagnostic footprints.
+  [2022 candidate workflow and findings](production_2022.md)

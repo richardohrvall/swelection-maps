@@ -102,14 +102,18 @@ cartographic_mask_overlap <- function(mask, coverage) {
 # Compare directional area in bounded windows instead of overlaying all county
 # shoreline pieces at once. The same tile boundary clips both inputs, and
 # only the non-overlapping tile interiors are counted towards area.
-lake_domain_directions <- function(expected, written, tile_m = 25000, numerical_m = .002) {
+lake_domain_directions <- function(expected, written, tile_m = 25000, numerical_m = .002, only_windows = NULL) {
   crs <- sf::st_crs(expected)
-  bounds <- sf::st_bbox(c(expected, written))
-  start <- floor(bounds[c("xmin", "ymin")] / tile_m) * tile_m
-  stop <- ceiling(bounds[c("xmax", "ymax")] / tile_m) * tile_m
-  span <- as.integer(round((stop - start) / tile_m))
-  windows <- sf::st_make_grid(sf::st_as_sfc(sf::st_bbox(c(start, stop), crs = crs)),
-    n = span, offset = as.numeric(start))
+  windows <- only_windows
+  if (is.null(windows)) {
+    bounds <- sf::st_bbox(c(expected, written))
+    start <- floor(bounds[c("xmin", "ymin")] / tile_m) * tile_m
+    stop <- ceiling(bounds[c("xmax", "ymax")] / tile_m) * tile_m
+    span <- as.integer(round((stop - start) / tile_m))
+    windows <- sf::st_make_grid(sf::st_as_sfc(sf::st_bbox(c(start, stop), crs = crs)),
+      n = span, offset = as.numeric(start))
+  }
+  stopifnot(sf::st_crs(windows) == crs)
   part <- function(x) as_planar(suppressWarnings(sf::st_cast(x, "POLYGON")))
   sources <- list(part(expected), part(written))
   window_index <- as_planar(windows)
@@ -155,9 +159,9 @@ mark_window <- function(path, bounds, layer = "mark", codes = NULL) {
   sf::st_read(path, query = query, quiet = TRUE)
 }
 
-cartographic_component_membership <- function(g) {
+cartographic_component_membership <- function(g, exact_edges = TRUE) {
   parts <- cartographic_parts(g)
-  all <- coverage_dissolve_faces(g)
+  all <- if (exact_edges) coverage_dissolve_faces(g) else coverage_union(g)
   components <- suppressWarnings(sf::st_cast(all, "POLYGON"))
   pins <- sf::st_point_on_surface(parts$geometry)
   by_component <- geos::geos_intersects_matrix(as_planar(components), as_planar(pins))
@@ -238,11 +242,11 @@ match_cartographic_offshore <- function(components, offshore, protected = rep(FA
   list(matches = matches, disputed = unique(unlist(trace_hits[disputed], use.names = FALSE)))
 }
 
-select_cartographic_components <- function(x, extent, enclave_pins, offshore, island_km2) {
+select_cartographic_components <- function(x, extent, enclave_pins, offshore, island_km2, exact_edges = TRUE) {
   g <- sf::st_geometry(x)
   index <- if (island_km2 > 0) {
     message("Indexing complete connected land across district and municipality seams")
-    cartographic_component_membership(g)
+    cartographic_component_membership(g, exact_edges)
   } else {
     # A verified offshore mask is an independent operation. For this trial,
     # candidate polygons are exact district parts, with no island-size screen.
