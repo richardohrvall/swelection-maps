@@ -1,5 +1,5 @@
 # Nominated 2022 inputs. Counts come from the event's ordinary-district roster.
-source("config/election_2026.R", encoding = "UTF-8")
+source("config/election_2026.R", local = TRUE, encoding = "UTF-8")
 election_2022 <- list(
   year = 2022L, event_date = "2022-09-11", district_col = "Valdistriktskod", epsg = 3006L,
   release = "output/production-2022/v1", release_version = "2022-v1", expected_districts = 6264L,

@@ -16,11 +16,13 @@ classification `oförändrat` can include boundary changes.
 - [2026 geography profiles, diagnostics and study workflow](docs/geography_profiles.md)
 - [2026 production profiles and reproduction](docs/production_electoral_geography.md)
 - [2022 production profiles, provenance and documented land differences](docs/production_2022.md)
+- [2018 production profiles, visual review and remaining land differences](docs/production_2018.md)
 
 | General election | Canonical local release | Ordinary geographic districts |
 |---|---|---:|
 | 2026 | `output/production-2026/v1/` | 6,312 |
 | 2022 | `output/production-2022/v1/` | 6,264 |
+| 2018 | `output/production-2018/v1/` | 6,004 |
 
 Each release provides five GeoPackages, a SHA-256 manifest and a
 checksummed `evidence/` directory. `analysis_land` is the intended

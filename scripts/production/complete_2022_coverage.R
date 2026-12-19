@@ -1,30 +1,30 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
+cfg <- run$config
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "territorial_reconciliation", "coverage_reconstruction",
   "exclusive_electoral_coverage", "national_electoral_coverage", "production_electoral_coverage"))
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) == 2L)
 stage <- args[1L]
 out <- args[2L]
 e <- file.path(out, "evidence")
 dir.create(e, recursive = TRUE, showWarnings = FALSE)
 result <- file.path(out, "analysis_full.gpkg")
-support <- file.path(e, "completion_2022.gpkg")
+support <- file.path(e, sprintf("completion_%d.gpkg", cfg$year))
 stopifnot(!any(file.exists(c(result, support))))
 read <- read_workflow_layer
 write <- function(x, name) readr::write_csv(x, file.path(e, paste0(name, ".csv")))
-cfg <- election_2022
 grid <- cfg$source_grid_m
 old <- read(file.path(stage, "analysis_full.gpkg"), "analysis_full")
-original <- read(file.path(stage, "official_2022.gpkg"), "analysis")
+original <- read(official_stage_file(stage, cfg), "analysis")
 cp <- file.path(stage, "checkpoints")
 source <- readRDS(file.path(cp, "source_domain.rds"))
 network <- readRDS(file.path(cp, "shared_network.rds"))
 f <- readRDS(file.path(cp, "assigned_faces.rds"))
 stopifnot(identical(network$source_sha256, source$source_sha256), network$grid == grid)
-base_evidence <- file.path(stage, "evidence", "uncertainty_2022.gpkg")
+base_evidence <- file.path(stage, "evidence", sprintf("uncertainty_%d.gpkg", cfg$year))
 old_log <- read(base_evidence, "geometry_change_log")
 old_log <- sf::st_sf(sf::st_drop_geometry(old_log), geometry = sf::st_geometry(old_log))
 pending <- which(is.na(f$assigned_id))
@@ -63,7 +63,7 @@ write(account, "dry_void_network_account")
 
 extras <- f[rep(pending[1L], length(selected)), ]
 for (nm in setdiff(names(extras), attr(extras, "sf_column"))) extras[[nm]][] <- NA
-extras$reconstruction_id <- paste0("20220911-dry-", key(g[selected]))
+extras$reconstruction_id <- paste0(gsub("-", "", cfg$event_date), "-dry-", key(g[selected]))
 extras$event_id <- cfg$event_date
 extras$source_gap_ids <- gaps$anomaly_id[which_gap]
 extras$candidate_ids <- gaps$touching_ids[which_gap]
@@ -80,12 +80,14 @@ cases <- sf::st_geometry(faces)
 
 # Historical geometry is used only as corroboration on the existing 2022
 # footprints. A shared district code is never evidence of continuity.
-prev_path <- Sys.glob("data/raw/valmyndigheten/2018/valdistrikt/nationwide/*/alla_valdistrikt.shp")
+historic <- cfg$year == 2018L
+prev_path <- if (historic) cfg$municipal_source else
+  Sys.glob("data/raw/valmyndigheten/2018/valdistrikt/nationwide/*/alla_valdistrikt.shp")
 stopifnot(length(prev_path) == 1L)
 prev <- read(prev_path)
 later <- read(cfg$administrative, "kommun")
 stopifnot(sf::st_crs(prev) == sf::st_crs(old), sf::st_crs(later) == sf::st_crs(old))
-districts <- substr(prev$VD, 1, 4)
+districts <- if (historic) prev$KOM else substr(prev$VD, 1, 4)
 prev_pins <- sf::st_intersects(sf::st_point_on_surface(cases), prev)
 later_pins <- sf::st_intersects(sf::st_point_on_surface(cases), later)
 municipality <- function(hits, codes) vapply(hits, function(j) {
@@ -94,6 +96,23 @@ municipality <- function(hits, codes) vapply(hits, function(j) {
 }, character(1L))
 prior_muni <- municipality(prev_pins, districts)
 later_muni <- municipality(later_pins, later$kommunkod)
+municipal_basis <- rep("2018 and 2026", nrow(faces))
+if (historic) {
+  source("config/election_2022.R", encoding = "UTF-8")
+  next_source <- read(official_stage_file(election_2022$staging, election_2022), "analysis")
+  query <- which(!nzchar(prior_muni) & nzchar(later_muni))
+  next_hits <- sf::st_intersects(sf::st_point_on_surface(cases[query]), next_source)
+  next_muni <- municipality(next_hits, next_source$Kommunkod)
+  for (j in which(next_muni == later_muni[query])) {
+    i <- query[j]
+    h <- next_hits[[j]]
+    area <- local_overlap_area(cases[i], coverage_union(sf::st_geometry(next_source)[h]))
+    if (area >= .95 * geo_area(cases[i])) {
+      prior_muni[i] <- next_muni[j]
+      municipal_basis[i] <- "2022 electoral and 2026 administrative corroboration"
+    }
+  }
+}
 candidates <- strsplit(faces$candidate_ids, "|", fixed = TRUE)
 agrees <- nzchar(prior_muni) & prior_muni == later_muni &
   vapply(seq_along(candidates), function(i) prior_muni[i] %in% substr(candidates[[i]], 1, 4), logical(1L))
@@ -110,13 +129,17 @@ precedence <- data.frame(gap_id = character(), candidate = character(),
 completion <- completion_candidates(faces, old, original, precedence, grid)
 for (nm in setdiff(names(completion), "scores")) faces[[nm]] <- completion[[nm]]
 administrative_rule <- faces$rule == "Sole candidate inside election-date municipality"
-faces$rule[administrative_rule] <- "Municipality corroborated by 2018 electoral and September 2026 administrative sources"
+faces$rule[administrative_rule] <- if (historic) {
+  paste("Municipal evidence from", municipal_basis[administrative_rule])
+} else "Municipality corroborated by 2018 electoral and September 2026 administrative sources"
 faces$review_required <- faces$area_m2 >= 100 | grepl("Nearest", faces$rule)
+if (historic) faces$review_required <- faces$review_required | municipal_basis != "2018 and 2026"
 faces$evidence_class <- ifelse(faces$review_required, "D", ifelse(administrative_rule, "B", "C"))
 faces$verified <- FALSE
 faces$completion_kind <- c(rep("Previously unallocated domain atom", length(pending)),
   rep("Dry enclosed source void on the original noded network", length(selected)))
-faces$municipality_observed_2018 <- prior_muni
+faces$municipality_observed_2018 <- municipality(prev_pins, districts)
+faces$municipality_evidence_basis <- municipal_basis
 faces$municipality_observed_2026 <- later_muni
 faces$municipality_share_2026 <- admin_share
 
@@ -126,14 +149,18 @@ island_ref <- read(island_source, "later_island_reference")
 island_ref <- island_ref[island_ref$island == "Gotska Sandön", ]
 stopifnot(nrow(island_ref) == 1L, island_ref$Valdistriktskod == "09800401",
   length(sf::st_intersects(island_ref, old)[[1L]]) == 0L)
+owner <- if (historic) original$Valdistriktskod[original$Kommunkod == "0980" & original$Valdistriktsnamn == "Fårö"] else "09800401"
+stopifnot(length(owner) == 1L, owner %in% original$Valdistriktskod)
 island <- faces[1L, ]
 for (nm in setdiff(names(island), attr(island, "sf_column"))) island[[nm]][] <- NA
-island$reconstruction_id <- "20220911-GOTSKA-SANDON"
+island$reconstruction_id <- paste0(gsub("-", "", cfg$event_date), "-GOTSKA-SANDON")
 island$event_id <- cfg$event_date
-island$assigned_id <- island$candidate_ids <- "09800401"
+island$assigned_id <- island$candidate_ids <- owner
 island$original_claim_count <- 0L
 island$original_ids <- island$alternative_ids <- ""
-island$rule <- "Infer Fårö from its documented island property, district continuity in the 2025 review and the 2026 electoral land component"
+island$rule <- if (historic) {
+  "Infer Fårö using 2018 official district roster, 2018 park plan, Fårö property and the 2026 common-mask land footprint"
+} else "Infer Fårö from its documented island property, district continuity in the 2025 review and the 2026 electoral land component"
 island$evidence_class <- "D"
 island$verified <- FALSE
 island$review_required <- TRUE

@@ -1,7 +1,8 @@
 # Compare territorial coverage on the common water mask without district joins.
 # Each tile contributes only its own interior to the area totals.
 land_coverage_audit <- function(inputs, checkpoint, tile_m = 25000,
-                                footprint_m2 = 10, numerical_m = .002, shard = c(1L, 1L)) {
+                                footprint_m2 = 10, numerical_m = .002, shard = c(1L, 1L),
+                                reuse = NULL) {
   stopifnot(length(inputs) == 4L, all(vapply(inputs, function(g) sf::st_crs(g)$epsg == 3006L, logical(1L))))
   bounds <- do.call(rbind, lapply(inputs, sf::st_bbox))
   lo <- floor(apply(bounds[, c("xmin", "ymin"), drop = FALSE], 2L, min) / tile_m) * tile_m
@@ -30,8 +31,24 @@ land_coverage_audit <- function(inputs, checkpoint, tile_m = 25000,
   }
   dir.create(checkpoint, recursive = TRUE, showWarnings = FALSE)
   tiles <- which(Reduce(`+`, lapply(near, lengths)) > 0L)
+  reused <- integer()
+  old_paths <- character()
+  if (!is.null(reuse)) {
+    old_bounds <- do.call(rbind, lapply(reuse$inputs, sf::st_bbox))
+    old_lo <- floor(apply(old_bounds[, c("xmin", "ymin"), drop = FALSE], 2L, min) / tile_m) * tile_m
+    old_hi <- ceiling(apply(old_bounds[, c("xmax", "ymax"), drop = FALSE], 2L, max) / tile_m) * tile_m
+    stopifnot(identical(old_lo, lo), identical(old_hi, hi))
+    affected <- lengths(sf::st_intersects(windows, reuse$changes)) > 0L
+    old_paths <- file.path(reuse$checkpoint, sprintf("%04d.rds", tiles))
+    if (length(reuse$inherited_tiles)) {
+      inherited <- tiles %in% reuse$inherited_tiles
+      old_paths[inherited] <- file.path(reuse$inherited_checkpoint, sprintf("%04d.rds", tiles[inherited]))
+    }
+    reused <- tiles[!affected[tiles] & file.exists(old_paths)]
+    message("Reusing ", length(reused), " tile checkpoints; checking ", length(setdiff(tiles, reused)), " tiles")
+  }
   stopifnot(length(shard) == 2L, shard[1L] >= 1L, shard[1L] <= shard[2L])
-  work <- tiles[(seq_along(tiles) - 1L) %% shard[2L] == shard[1L] - 1L]
+  work <- setdiff(tiles[(seq_along(tiles) - 1L) %% shard[2L] == shard[1L] - 1L], reused)
   lapply(work, function(i) {
     path <- file.path(checkpoint, sprintf("%04d.rds", i))
     if (file.exists(path)) return(invisible(NULL))
@@ -64,10 +81,11 @@ land_coverage_audit <- function(inputs, checkpoint, tile_m = 25000,
     invisible(NULL)
   })
   paths <- file.path(checkpoint, sprintf("%04d.rds", tiles))
+  if (length(reused)) paths[tiles %in% reused] <- old_paths[tiles %in% reused]
   if (shard[2L] > 1L || !all(file.exists(paths))) return(NULL)
   rows <- unlist(lapply(paths, readRDS), recursive = FALSE)
   list(metrics = dplyr::bind_rows(lapply(rows, `[[`, "metrics")),
-    footprints = dplyr::bind_rows(lapply(rows, `[[`, "footprints")))
+    footprints = dplyr::bind_rows(lapply(rows, `[[`, "footprints")), reused = reused)
 }
 
 land_component_coverage <- function(land, profiles, thresholds) {
@@ -83,10 +101,12 @@ land_component_coverage <- function(land, profiles, thresholds) {
     x <- profiles[[profile]]
     expected <- which(area >= thresholds[[profile]] * 1e6)
     missing <- expected[lengths(sf::st_intersects(pins[expected], x)) == 0L]
-    covered <- vapply(missing, function(i) {
-      j <- sf::st_intersects(parts[i], x)[[1L]]
+    geometry <- sf::st_geometry(x)
+    hits <- sf::st_intersects(parts[missing], geometry)
+    covered <- vapply(seq_along(missing), function(i) {
+      j <- hits[[i]]
       if (!length(j)) return(0)
-      p <- coverage_union(coverage_overlay(sf::st_geometry(x[j, ]), parts[i]))
+      p <- coverage_union(coverage_overlay(geometry[j], parts[missing[i]]))
       geo_area(p)
     }, numeric(1L))
     sf::st_sf(profile = rep(profile, length(missing)), component = id[missing],

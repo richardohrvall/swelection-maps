@@ -1,6 +1,7 @@
 # Read-only preflight. Run from the repository root.
 source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2022.R", encoding = "UTF-8")
+source("config/election_2018.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "coverage_reconstruction", "exclusive_electoral_coverage", "cartographic_profiles"))
 
@@ -40,6 +41,32 @@ if (dir.exists(election_2022$release)) {
   original <- read_workflow_csv(file.path(release, "evidence/source_checksums.csv"))
   stopifnot(all(vapply(original$path, geo_sha256, character(1L)) == original$sha256))
   cat(nrow(support), "2022 release evidence checksums and", nrow(original), "2022 source checksums verified.\n")
+}
+
+if (dir.exists(election_2018$release)) {
+  release <- election_2018$release
+  actual <- read_workflow_csv(file.path(release, "release_manifest.csv"))
+  candidate <- file.path(release, "evidence/approved_candidate_manifest.csv")
+  accepted <- read_workflow_csv(candidate)
+  qa_2018 <- read_workflow_csv(file.path(release, "evidence/release_qa.csv"))
+  publication <- read_workflow_csv(file.path(release, "evidence/publication_record.csv"))
+  stopifnot(identical(actual$profile, expected), all(actual$event_date == election_2018$event_date),
+    all(actual$version == election_2018$release_version), all(actual$status == "production"),
+    identical(actual$profile[actual$intended_default], "analysis_land"), all(actual$qa_pass),
+    all(actual$district_ids == election_2018$expected_districts), identical(actual$checksum_sha256, accepted$checksum_sha256),
+    identical(qa_2018$profile, expected), all(qa_2018$epsg == election_2018$epsg),
+    all(qa_2018$qa_pass & qa_2018$exact_qgis_edges), nrow(publication) == 1L,
+    publication$candidate_manifest_sha256 == geo_sha256(candidate),
+    publication$visually_approved_report_sha256 == geo_sha256(file.path(release, "2018_review.html")))
+  print(verify_release_packages(release, actual), row.names = FALSE)
+  support <- verify_release_evidence(release)
+  for (file in c("source_checksums.csv", "retained_checkpoint_checksums.csv")) {
+    original <- read_workflow_csv(file.path(release, "evidence", file))
+    stopifnot(all(file.info(original$path)$size == original$bytes),
+      all(vapply(original$path, geo_sha256, character(1L)) == original$sha256))
+    cat(nrow(original), "2018 checksums verified from", file, "\n")
+  }
+  cat(nrow(support), "2018 release evidence checksums verified.\n")
 }
 
 # Two districts share an edge. A lake cuts through it and removes exactly 1 m².

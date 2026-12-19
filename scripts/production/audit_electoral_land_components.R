@@ -14,6 +14,7 @@ years <- seq_len(2L)
 read <- function(dir, name) read_workflow_layer(file.path(dir, paste0(name, ".gpkg")), name)
 land <- lapply(args[years], read, name = "analysis_land")
 tables <- lapply(years, function(i) {
+  message("Screening connected land from ", args[i])
   profiles <- stats::setNames(lapply(cfg$profile, function(p) read(args[i], p)), cfg$profile)
   missing <- land_component_coverage(land[[i]], c(list(other_year_land = land[[3L - i]]), profiles),
     c(other_year_land = min(cfg$island_km2), stats::setNames(cfg$island_km2, cfg$profile)))

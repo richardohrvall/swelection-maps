@@ -4,13 +4,23 @@ source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diag
   "geography_candidates", "topology_repair", "coverage_reconstruction",
   "production_electoral_coverage", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
+year_arg <- startsWith(args, "--year=")
+stage_arg <- startsWith(args, "--2018-stage=")
+stopifnot(sum(year_arg) <= 1L, sum(stage_arg) <= 1L)
+years <- if (any(year_arg)) {
+  as.integer(strsplit(sub("^--year=", "", args[year_arg]), ":", fixed = TRUE)[[1L]])
+} else c(2022L, 2026L)
+stage_2018 <- sub("^--2018-stage=", "", args[stage_arg])
+stopifnot(length(years) == 2L,
+  years[1L] %in% c(2018L, 2022L), years[2L] %in% c(2022L, 2026L), years[1L] < years[2L])
+args <- args[!(year_arg | stage_arg)]
 stopifnot(length(args) %in% c(1L, 2L))
 out <- args[1L]
-source_losses <- length(args) == 2L && args[2L] == "source-losses"
-if (length(args) == 2L && !source_losses) stop("Unknown ranking mode")
+mode <- if (length(args) == 2L) args[2L] else "all"
+stopifnot(mode %in% c("all", "source-losses", "territory"))
+source_losses <- mode == "source-losses"
 cfg <- election_2022
 read <- read_workflow_layer
-components <- read(file.path(out, "land_component_screen.gpkg"), "components_with_missing_probes")
 compare <- read(file.path(out, "land_coverage_differences.gpkg"), "material_tile_footprints")
 coast <- compare[compare$comparison %in% c("analytical_between_years", "within_first_year", "within_second_year"), ]
 coast <- coast[order(-coast$area_m2), ]
@@ -19,8 +29,17 @@ if (source_losses) {
   coast <- compare[compare$comparison %in% c("within_first_year", "within_second_year") &
     compare$side == "first_only", ]
 }
-source22 <- read(file.path(cfg$staging, "official_2022.gpkg"), "analysis")
-source26 <- read(election_2026$baseline, "analysis")
+if (2018L %in% years) {
+  source("config/election_2018.R", encoding = "UTF-8")
+  if (!length(stage_2018)) stage_2018 <- election_2018$staging
+}
+source_file <- function(year) {
+  switch(as.character(year),
+    `2018` = official_stage_file(stage_2018, election_2018),
+    `2022` = official_stage_file(cfg$staging, cfg),
+    `2026` = election_2026$baseline)
+}
+sources <- lapply(years, function(year) read(source_file(year), "analysis"))
 building_source <- "data/raw/lantmateriet/topografi50/byggnadsverk_sverige.zip"
 d <- tempfile()
 dir.create(d)
@@ -28,7 +47,7 @@ buildings <- utils::unzip(building_source, files = "byggnadsverk_sverige.gpkg", 
 water_classes <- as.integer(topografi50_water_types)
 rank <- function(x) {
   g <- sf::st_geometry(x)
-  source_hit <- lapply(list(source22, source26), function(z) sf::st_intersects(g, z))
+  source_hit <- lapply(sources, function(z) sf::st_intersects(g, z))
   year_source <- function(z, ix, p) {
     if (!length(ix)) return(list(covered = 0, claims = ""))
     all <- local_overlap_area(rep(p, length(ix)), sf::st_geometry(z)[ix])
@@ -50,18 +69,20 @@ rank <- function(x) {
     point_count <- sum(lengths(sf::st_intersects(points, g[i])) > 0L)
     residential <- if (nrow(houses)) sum(geo_area(coverage_overlay(g[i],
       coverage_union(water_repair(sf::st_geometry(houses)))))) else 0
-    a <- year_source(source22, source_hit[[1L]][[i]], g[i])
-    b <- year_source(source26, source_hit[[2L]][[i]], g[i])
+    a <- year_source(sources[[1L]], source_hit[[1L]][[i]], g[i])
+    b <- year_source(sources[[2L]], source_hit[[2L]][[i]], g[i])
     data.frame(mapped_land_m2 = inland, unmapped_m2 = unknown, nearest_mapped_sea_m = sea_dist,
       mapped_building_symbols = point_count, mapped_residential_building_m2 = residential,
       source_2022_full_m2 = a$covered, source_2026_full_m2 = b$covered,
       source_2022_claims = a$claims, source_2026_claims = b$claims,
       interpretation = if (unknown >= .95 * geo_area(g[i])) "Unmapped margin. Land presence requires separate evidence."
         else if (inland < .5 * geo_area(g[i])) "Mapped land supports less than half the footprint."
-        else if (a$covered < .01 * geo_area(g[i])) "Mapped land already absent from 2022 electoral source."
-        else if (b$covered < .01 * geo_area(g[i])) "Mapped land already absent from 2026 electoral source."
+        else if (a$covered < .01 * geo_area(g[i])) paste("Mapped land already absent from", years[1L], "electoral source.")
+        else if (b$covered < .01 * geo_area(g[i])) paste("Mapped land already absent from", years[2L], "electoral source.")
         else "Measure water-mask or reconstruction effects separately from source extent.")
   }))
+  names(metrics) <- sub("source_2026_", paste0("source_", years[2L], "_"),
+    sub("source_2022_", paste0("source_", years[1L], "_"), names(metrics), fixed = TRUE), fixed = TRUE)
   x <- cbind(x, metrics)
   dplyr::arrange(x, dplyr::desc(mapped_building_symbols > 0 | mapped_residential_building_m2 > 0),
     dplyr::desc(mapped_land_m2))
@@ -75,12 +96,22 @@ if (source_losses) {
   quit(save = "no")
 }
 file <- file.path(out, "land_review_priorities.gpkg")
-if (file.exists(file)) stop("Choose a fresh prioritisation output")
-for (kind in c("components", "territory")) {
-  x <- rank(if (kind == "components") components else coast)
+provenance <- file.path(out, "land_review_building_provenance.csv")
+kinds <- if (mode == "territory") "territory" else c("components", "territory")
+existing <- if (file.exists(file)) sf::st_layers(file)$name else character()
+if (file.exists(provenance) && all(paste0("prioritised_", kinds) %in% existing)) {
+  stop("Choose a fresh prioritisation output")
+}
+for (kind in kinds) {
+  layer <- paste0("prioritised_", kind)
+  if (layer %in% existing) next
+  footprints <- if (kind == "components") {
+    read(file.path(out, "land_component_screen.gpkg"), "components_with_missing_probes")
+  } else coast
+  x <- rank(footprints)
   write <- file.path(out, paste0("prioritised_", kind, ".csv"))
   readr::write_csv(sf::st_drop_geometry(x), write)
-  sf::st_write(x, file, paste0("prioritised_", kind), quiet = TRUE)
+  sf::st_write(x, file, layer, quiet = TRUE)
 }
 readr::write_csv(data.frame(source = building_source, sha256 = geo_sha256(building_source),
-  source_class = 2061L, water_vintage = cfg$water_vintage), file.path(out, "land_review_building_provenance.csv"))
+  source_class = 2061L, water_vintage = cfg$water_vintage), provenance)

@@ -2,9 +2,10 @@
 
 ## Processing and research priorities
 
-1. **General elections, 2002–2026.** Preserve the approved 2026 and 2022
-   v1 releases and their evidence. Continue with 2018 in the next
-   processing stage, then extend the workflow in reverse chronology.
+1. **General elections, 2002–2026.** Preserve the approved 2026, 2022
+   and 2018 v1 releases and their evidence. The 2018 release includes the
+   deduplicated land-review cases for later harmonisation. The next
+   processing stage is 2014 and awaits separate authorisation.
    Check date, geographic scope, CRS and character
    identifiers against the official district lists and results for each
    event. Derive higher levels from validated coverage and verified
@@ -15,7 +16,8 @@
    the historical profiles. Record dated source omissions and
    unresolved electoral ownership separately.
    [2026 release specification](production_electoral_geography.md) ·
-   [2022 production release](production_2022.md) · [Open questions](open_questions.md)
+   [2022 production release](production_2022.md) ·
+   [2018 production release](production_2018.md) · [Open questions](open_questions.md)
 2. **Supplementary elections.** Cover re-elections after verifying the
    legally applicable geographic division, event scope and district
    identifiers. Include the 2003 euro referendum and European Parliament

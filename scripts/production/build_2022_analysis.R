@@ -1,16 +1,16 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
+config <- run$config
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "territorial_reconciliation", "topology_reconstruction", "topology_evidence",
   "coverage_reconstruction", "exclusive_electoral_coverage", "national_electoral_coverage"))
-args <- commandArgs(trailingOnly = TRUE)
-config <- election_2022
+args <- run$args
 out <- if (length(args)) args[1L] else config$staging
 cp <- file.path(out, "checkpoints")
 evidence <- file.path(out, "evidence")
 dir.create(cp, recursive = TRUE, showWarnings = FALSE)
 dir.create(evidence, recursive = TRUE, showWarnings = FALSE)
-path <- file.path(evidence, "uncertainty_2022.gpkg")
+path <- file.path(evidence, sprintf("uncertainty_%d.gpkg", config$year))
 dest <- file.path(out, "analysis_full.gpkg")
 stopifnot(!file.exists(dest))
 write <- function(x, file) readr::write_csv(x, file.path(evidence, file))
@@ -20,7 +20,7 @@ save_checkpoint <- function(x, file) {
   saveRDS(x, tmp, compress = FALSE)
   stopifnot(!file.exists(path), file.rename(tmp, path))
 }
-source_path <- file.path(out, "official_2022.gpkg")
+source_path <- official_stage_file(out, config)
 x <- read_workflow_layer(source_path, "analysis")
 before <- sf::st_geometry(x)
 code <- x[[config$district_col]]
@@ -33,11 +33,11 @@ diagnostic <- file.path(cp, "source_domain.rds")
 if (file.exists(diagnostic)) {
   diag <- readRDS(diagnostic)
 } else {
-  message("Building independent source outline from the official county files")
+  message("Building independent source outline from the official source")
   outline <- coverage_union(sf::st_geometry(geo_dissolve(x, "Länskod")))
   message("Screening nationwide enclosed voids and overlaps")
   gaps <- national_holes_from_outline(outline)
-  gaps$anomaly_id <- sprintf("2022-gap-%05d", gaps$gap_id)
+  gaps$anomaly_id <- sprintf(paste0(config$year, "-gap-%05d"), gaps$gap_id)
   gaps$touching_ids <- coverage_ids(sf::st_intersects(gaps, x), code)
   gaps$mapped_water_m2 <- NA_real_
   single_level <- which(gaps$nested_electoral_parts == 0L)
@@ -49,7 +49,7 @@ if (file.exists(diagnostic)) {
   gaps$inferred_inclusion <- dry & gaps$area_m2 <= 100 & nzchar(gaps$touching_ids) & gaps$area_m2 > 0
   gaps$review_required <- dry & !gaps$inferred_inclusion & gaps$area_m2 > 0.000001
   overlap <- overlap_faces(x, config$district_col)
-  overlap$anomaly_id <- sprintf("2022-overlap-%05d", seq_len(nrow(overlap)))
+  overlap$anomaly_id <- sprintf(paste0(config$year, "-overlap-%05d"), seq_len(nrow(overlap)))
   diag <- list(outline = outline, gaps = gaps, overlap = overlap, source_sha256 = source_info$sha256,
     water_vintage = config$water_vintage, diagnostic_seconds = elapsed())
   save_checkpoint(diag, "source_domain.rds")
@@ -61,7 +61,7 @@ if (file.exists(network_cache)) {
   network <- readRDS(network_cache)
 } else {
   message("Noding official electoral edges on the 2026 reference grid")
-  # Subsequent administrative geometry does not enter the 2022 edge network.
+  # Subsequent administrative geometry does not enter the historical edge network.
   network <- precision_atomic_network(before, config$source_grid_m)
   network$source_sha256 <- source_info$sha256
   network$grid <- config$source_grid_m
@@ -90,12 +90,12 @@ message("Writing exclusive analytical districts and spatial uncertainty")
 analysis <- reassemble_national_faces(faces, x)
 y <- sf::st_geometry(analysis)
 stopifnot(same_geography_attributes(x, analysis))
-qa <- district_qa(analysis, "2022 analytical coverage", expected_n = source_info$expected_districts)
+qa <- district_qa(analysis, paste(config$year, "analytical coverage"), expected_n = source_info$expected_districts)
 reconstructed <- faces[faces$evidence_class != "Original", ]
 refs <- read_workflow_layer(config$administrative, "kommun")
 reconstructed$later_municipality <- coverage_ids(sf::st_within(sf::st_point_on_surface(sf::st_geometry(reconstructed)), refs), refs$kommunkod)
 reconstructed$administrative_reference_vintage <- config$administrative_vintage
-reconstructed$administrative_reference_role <- "diagnostic only; not used for 2022 assignments"
+reconstructed$administrative_reference_role <- "diagnostic only; excluded from face assignment"
 reconstructed$review_required <- is.na(reconstructed$assigned_id) | reconstructed$area_m2 >= 100
 reconstructed$evidence_class[reconstructed$review_required] <- "D"
 

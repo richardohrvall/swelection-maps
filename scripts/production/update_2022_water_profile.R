@@ -1,15 +1,15 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction",
   "exclusive_electoral_coverage", "production_electoral_coverage", "cartographic_profiles"))
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) %in% c(3L, 4L))
 stage <- args[1L]
 out <- args[2L]
 profile <- args[3L]
 input <- if (length(args) == 4L) args[4L] else stage
-cfg <- election_2022
+cfg <- run$config
 settings <- cartographic_settings()
 analytical <- profile == "analysis_land"
 stopifnot(analytical || profile %in% settings$profile)
@@ -21,7 +21,7 @@ read <- read_workflow_layer
 write <- function(x, suffix) readr::write_csv(x, file.path(e, paste0(profile, "_", suffix, ".csv")))
 x <- read(file.path(input, paste0(profile, ".gpkg")), profile)
 before <- sf::st_geometry(x)
-face <- read(file.path(e, "completion_2022.gpkg"), "completion_assignments")
+face <- read(file.path(e, sprintf("completion_%d.gpkg", cfg$year)), "completion_assignments")
 geom <- sf::st_geometry(face)
 
 # Dry atoms and the independently screened island are already on a

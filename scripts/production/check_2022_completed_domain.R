@@ -1,14 +1,15 @@
 source("R/project_workflow.R", encoding = "UTF-8")
+run <- historical_election_args()
 source_workflow_modules(c("geography_candidates", "geography_diagnostics", "topology_repair",
   "coverage_reconstruction", "exclusive_electoral_coverage", "cartographic_profiles"))
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) == 1L)
 out <- args[1L]
 e <- file.path(out, "evidence")
 x <- read_workflow_layer(file.path(out, "analysis_full.gpkg"), "analysis_full")
 g <- sf::st_geometry(x)
 qgis <- jsonlite::fromJSON(file.path(out, "analysis_full_qgis.json"))$results$IS_VALID
-intended <- sf::st_geometry(read_workflow_layer(file.path(e, "completion_2022.gpkg"), "intended_full_domain"))
+intended <- sf::st_geometry(read_workflow_layer(file.path(e, sprintf("completion_%d.gpkg", run$config$year)), "intended_full_domain"))
 observed <- if (isTRUE(qgis)) coverage_dissolve_faces(g) else coverage_union(g)
 metric <- lake_domain_directions(intended, observed)
 readr::write_csv(metric, file.path(e, "completed_domain_tiles.csv"))

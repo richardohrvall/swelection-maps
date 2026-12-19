@@ -1,14 +1,15 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
+config <- run$config
+election_2026 <- run$reference
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "coverage_reconstruction", "exclusive_electoral_coverage", "production_electoral_coverage",
   "cartographic_profiles", "marine_margin"))
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) %in% c(2L, 3L))
 out <- args[1L]
 profile <- args[2L]
 input <- if (length(args) == 3L) args[3L] else file.path(out, "water-base")
-config <- election_2022
 settings <- cartographic_settings()
 island_km2 <- if (profile == "analysis_land") 0 else settings$island_km2[match(profile, settings$profile)]
 stopifnot(length(island_km2) == 1L, !is.na(island_km2))
@@ -19,19 +20,19 @@ write <- function(x, suffix) readr::write_csv(x, file.path(evidence, paste0(prof
 qgis <- jsonlite::fromJSON(file.path(input, paste0(profile, "_qgis.json")))
 exact <- isTRUE(qgis$results$IS_VALID)
 x <- read_workflow_layer(file.path(input, paste0(profile, ".gpkg")), profile)
-baseline <- read_workflow_layer(file.path(out, "official_2022.gpkg"), "analysis")
+baseline <- read_workflow_layer(official_stage_file(out, config), "analysis")
 stopifnot(same_geography_attributes(baseline, x))
 full <- read_workflow_layer(file.path(out, "analysis_full.gpkg"), "analysis_full")
 domain <- coverage_dissolve_faces(sf::st_geometry(full))
 ref <- function(layer) sf::st_geometry(read_workflow_layer(config$administrative, layer))
 country <- ref("rike")
 probe <- marine_margin_fragments(x, config$district_col)
-# The 2026-era reference narrows the search. An actual 2022 source claim and
+# The 2026-era reference narrows the search. An actual source claim and
 # the Topografi 50 sea-margin evidence remain necessary for any omission.
 near <- near_cartographic_frontier(sf::st_boundary(country), sf::st_geometry(probe), 5)
 offshore <- assess_marine_margin(probe[sort(near), ], baseline, config$district_col, config$mark, config$water,
   ref("kommun"), ref("lan"), country)
-offshore$trace_id <- if (nrow(offshore)) sprintf("2022-offshore-%03d", seq_len(nrow(offshore))) else character()
+offshore$trace_id <- if (nrow(offshore)) sprintf(paste0(config$year, "-offshore-%03d"), seq_len(nrow(offshore))) else character()
 pins <- sf::st_point_on_surface(sf::st_geometry(read_workflow_layer(election_2026$enclaves, "reference_enclaves")))
 marine <- select_cartographic_components(x, domain, pins, offshore, 0)
 pending <- setdiff(offshore$trace_id, marine$ribbon_applied$trace_id[marine$ribbon_applied$applied])
@@ -43,7 +44,7 @@ filtered <- if (island_km2 > 0) {
 after <- filtered$geometry
 stopifnot(same_geography_attributes(x, after), filtered$enclaves_preserved, marine$enclaves_preserved,
   all(filtered$anchors$before == filtered$anchors$after), all(marine$anchors$before == marine$anchors$after))
-summary <- district_qa(after, "2022 water and cartography", expected_n = nrow(baseline))
+summary <- district_qa(after, paste(config$year, "water and cartography"), expected_n = nrow(baseline))
 removed <- if (island_km2 > 0) dplyr::bind_rows(marine$omissions, filtered$omissions) else marine$omissions
 edits <- if (island_km2 > 0) dplyr::bind_rows(marine$edits, filtered$edits) else marine$edits
 qa_path <- file.path(evidence, paste0(profile, "_mask_evidence.gpkg"))

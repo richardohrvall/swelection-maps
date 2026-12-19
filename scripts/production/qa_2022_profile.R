@@ -1,25 +1,25 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
+config <- run$config
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "coverage_reconstruction", "exclusive_electoral_coverage", "national_electoral_coverage",
   "cartographic_profiles"))
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) %in% c(2L, 3L))
 out <- args[1L]
 profile <- args[2L]
 start <- proc.time()[["elapsed"]]
 pre <- if (length(args) == 3L) args[3L] else file.path(out, "water-base")
-config <- election_2022
 e <- file.path(out, "evidence")
 write <- function(x, suffix) readr::write_csv(x, file.path(e, paste0(profile, "_", suffix, ".csv")))
 read <- read_workflow_layer
-source <- read(file.path(out, "official_2022.gpkg"), "analysis")
+source <- read(official_stage_file(out, config), "analysis")
 x <- read(file.path(out, paste0(profile, ".gpkg")), profile)
 stopifnot(same_geography_attributes(source, x))
 qgis <- jsonlite::fromJSON(file.path(out, paste0(profile, "_qgis.json")))
 exact <- isTRUE(qgis$results$IS_VALID)
 g <- sf::st_geometry(x)
-qa <- district_qa(x, "written 2022 profile", expected_n = nrow(source))
+qa <- district_qa(x, paste("written", config$year, "profile"), expected_n = nrow(source))
 qa$qgis_exact_edges <- exact
 qa$attributes_match_source <- TRUE
 qa$overlap_pairs <- 0L
@@ -32,7 +32,7 @@ if (!exact || profile == "analysis_full") {
 }
 if (profile == "analysis_full") {
   message("Independent national analytical-domain overlay")
-  intended <- sf::st_geometry(read(file.path(e, "uncertainty_2022.gpkg"), "intended_full_domain"))
+  intended <- sf::st_geometry(read(file.path(e, sprintf("uncertainty_%d.gpkg", config$year)), "intended_full_domain"))
   actual <- if (exact) coverage_dissolve_faces(g) else coverage_union(g)
   directions <- lake_domain_directions(intended, actual)
   prior <- read_workflow_csv(file.path(e, "analysis_full_qa.csv"))
@@ -42,23 +42,25 @@ if (profile == "analysis_full") {
   qa$unresolved_marine_candidates <- 0L
   qa$exact_water_base_edges <- NA
 
-  # The pilot uses the same archived county geometries. Compare by code and
-  # make nationwide treatment changes visible rather than requiring identity.
-  pilot_source <- read(config$pilot, "source_2022")
-  pilot <- read(config$pilot, "analysis_2022")
-  orig <- match(pilot_source$Lkfv, source$Lkfv)
-  j <- match(pilot_source$Lkfv, x$Lkfv)
-  kp <- match(pilot_source$Lkfv, pilot$Lkfv)
-  stopifnot(!anyNA(c(orig, j, kp)))
-  pins <- sf::st_within(sf::st_point_on_surface(sf::st_geometry(pilot_source)), x)
-  pilot_check <- data.frame(district_code = pilot_source$Lkfv, municipality_code = pilot_source$Kommunkod,
-    source_difference_m2 = geo_area(paired_polygon_overlay(sf::st_geometry(pilot_source), sf::st_geometry(source)[orig], "symmetric_difference")),
-    final_difference_m2 = geo_area(paired_polygon_overlay(sf::st_geometry(pilot)[kp], g[j], "symmetric_difference")),
-    source_anchor_assigned_same_code = coverage_ids(pins, x$Lkfv) == pilot_source$Lkfv)
-  write(pilot_check, "pilot_regression")
+  if (!is.null(config$pilot)) {
+    # The pilot uses the same archived county geometries. Compare by code and
+    # make nationwide treatment changes visible rather than requiring identity.
+    pilot_source <- read(config$pilot, "source_2022")
+    pilot <- read(config$pilot, "analysis_2022")
+    orig <- match(pilot_source$Lkfv, source$Lkfv)
+    j <- match(pilot_source$Lkfv, x$Lkfv)
+    kp <- match(pilot_source$Lkfv, pilot$Lkfv)
+    stopifnot(!anyNA(c(orig, j, kp)))
+    pins <- sf::st_within(sf::st_point_on_surface(sf::st_geometry(pilot_source)), x)
+    pilot_check <- data.frame(district_code = pilot_source$Lkfv, municipality_code = pilot_source$Kommunkod,
+      source_difference_m2 = geo_area(paired_polygon_overlay(sf::st_geometry(pilot_source), sf::st_geometry(source)[orig], "symmetric_difference")),
+      final_difference_m2 = geo_area(paired_polygon_overlay(sf::st_geometry(pilot)[kp], g[j], "symmetric_difference")),
+      source_anchor_assigned_same_code = coverage_ids(pins, x$Lkfv) == pilot_source$Lkfv)
+    write(pilot_check, "pilot_regression")
+  }
   baseline <- sf::st_geometry(source)
   delta <- lapply(split(seq_along(g), ceiling(seq_along(g) / 400L)), function(i) {
-    data.frame(district_code = source$Lkfv[i], municipality_code = source$Kommunkod[i],
+    data.frame(district_code = source[[config$district_col]][i], municipality_code = source$Kommunkod[i],
       source_area_m2 = geo_area(baseline[i]), area_m2 = geo_area(g[i]),
       removed_from_source_m2 = geo_area(paired_polygon_overlay(baseline[i], g[i], "difference")),
       added_to_source_m2 = geo_area(paired_polygon_overlay(g[i], baseline[i], "difference")))
@@ -99,7 +101,7 @@ if (profile == "analysis_full") {
   directions <- dplyr::bind_rows(checks)
   county <- dplyr::summarise(directions, dplyr::across(c(missing_m2, excess_m2, missing_core_m2, excess_core_m2), sum), .by = county_code)
   write(county, "county_directional")
-  write(data.frame(district_code = source$Lkfv, municipality_code = source$Kommunkod,
+  write(data.frame(district_code = source[[config$district_col]], municipality_code = source$Kommunkod,
     water_cut_area_m2 = geo_area(sf::st_geometry(bridge)), area_m2 = geo_area(g)), "district_quality")
 }
 for (column in c("missing_m2", "excess_m2", "missing_core_m2", "excess_core_m2")) qa[[column]] <- sum(directions[[column]])

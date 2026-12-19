@@ -1,19 +1,21 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2022.R", encoding = "UTF-8")
+run <- historical_election_args()
+config <- run$config
+election_2026 <- run$reference
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "coverage_reconstruction", "exclusive_electoral_coverage", "production_electoral_coverage", "cartographic_profiles"))
-args <- commandArgs(trailingOnly = TRUE)
+args <- run$args
 stopifnot(length(args) %in% c(2L, 3L))
 out <- args[1L]
 profile <- args[2L]
 only <- if (length(args) == 3L) args[3L] else NULL
-config <- election_2022
 settings <- cartographic_settings()
 source_comparison <- startsWith(profile, "official_land_")
 analytics <- profile == "analysis_land" || source_comparison
-stopifnot(profile %in% c("analysis_land", settings$profile, "official_land_2022", "official_land_2026"))
+own_source <- sprintf("official_land_%d", config$year)
+stopifnot(profile %in% c("analysis_land", settings$profile, own_source, "official_land_2026"))
 primary <- file.path(out, "analysis_full.gpkg")
-input <- if (profile == "official_land_2022") file.path(out, "official_2022.gpkg") else
+input <- if (profile == own_source) official_stage_file(out, config) else
   if (profile == "official_land_2026") election_2026$baseline else primary
 x <- read_workflow_layer(input, if (source_comparison) "analysis" else "analysis_full")
 ids <- x$Valdistriktskod

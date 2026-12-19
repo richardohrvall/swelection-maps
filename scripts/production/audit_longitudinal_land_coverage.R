@@ -33,4 +33,4 @@ if (!file.exists(gfile) && nrow(audit$footprints)) {
   audit$footprints$footprint_id <- seq_len(nrow(audit$footprints))
   sf::st_write(audit$footprints, gfile, "material_tile_footprints", quiet = TRUE)
 }
-print(total, width = Inf)
+print(total)

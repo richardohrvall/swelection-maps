@@ -9,6 +9,21 @@ read_workflow_layer <- function(file, ...) sf::st_read(file, ..., quiet = TRUE)
 
 read_workflow_csv <- function(file, ...) readr::read_csv(file, ..., show_col_types = FALSE)
 
+historical_election_args <- function(args = commandArgs(trailingOnly = TRUE)) {
+  year_arg <- startsWith(args, "--year=")
+  stopifnot(sum(year_arg) <= 1L)
+  year <- if (any(year_arg)) sub("^--year=", "", args[year_arg]) else "2022"
+  stopifnot(year %in% c("2018", "2022"))
+  config_env <- new.env()
+  source(file.path("config", paste0("election_", year, ".R")), local = config_env, encoding = "UTF-8")
+  list(args = args[!year_arg], config = config_env[[paste0("election_", year)]],
+    reference = config_env$election_2026)
+}
+
+official_stage_file <- function(stage, config) {
+  file.path(stage, sprintf("official_%d.gpkg", config$year))
+}
+
 verify_release_packages <- function(directory, records = read_workflow_csv(file.path(directory, "release_manifest.csv"))) {
   stopifnot(all(c("profile", "file", "bytes", "checksum_sha256") %in% names(records)),
     nrow(records) > 0L, !anyNA(records$file), !anyDuplicated(records$file),
