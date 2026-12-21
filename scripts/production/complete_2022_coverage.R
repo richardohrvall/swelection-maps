@@ -80,7 +80,7 @@ cases <- sf::st_geometry(faces)
 
 # Historical geometry is used only as corroboration on the existing 2022
 # footprints. A shared district code is never evidence of continuity.
-historic <- cfg$year == 2018L
+historic <- cfg$year %in% c(2014L, 2018L)
 prev_path <- if (historic) cfg$municipal_source else
   Sys.glob("data/raw/valmyndigheten/2018/valdistrikt/nationwide/*/alla_valdistrikt.shp")
 stopifnot(length(prev_path) == 1L)
@@ -88,6 +88,7 @@ prev <- read(prev_path)
 later <- read(cfg$administrative, "kommun")
 stopifnot(sf::st_crs(prev) == sf::st_crs(old), sf::st_crs(later) == sf::st_crs(old))
 districts <- if (historic) prev$KOM else substr(prev$VD, 1, 4)
+stopifnot(is.character(districts), length(districts) == nrow(prev), all(grepl("^[0-9]{4}$", districts)))
 prev_pins <- sf::st_intersects(sf::st_point_on_surface(cases), prev)
 later_pins <- sf::st_intersects(sf::st_point_on_surface(cases), later)
 municipality <- function(hits, codes) vapply(hits, function(j) {
@@ -96,10 +97,16 @@ municipality <- function(hits, codes) vapply(hits, function(j) {
 }, character(1L))
 prior_muni <- municipality(prev_pins, districts)
 later_muni <- municipality(later_pins, later$kommunkod)
-municipal_basis <- rep("2018 and 2026", nrow(faces))
+municipal_year <- if (historic) cfg$year else 2018L
+municipal_baseline <- paste(municipal_year, "and 2026")
+municipal_basis <- rep(municipal_baseline, nrow(faces))
 if (historic) {
-  source("config/election_2022.R", encoding = "UTF-8")
-  next_source <- read(official_stage_file(election_2022$staging, election_2022), "analysis")
+  next_year <- cfg$year + 4L
+  reference <- new.env()
+  reference_name <- paste0("election_", next_year)
+  source(file.path("config", paste0(reference_name, ".R")), local = reference, encoding = "UTF-8")
+  next_config <- reference[[reference_name]]
+  next_source <- read(official_stage_file(next_config$staging, next_config), "analysis")
   query <- which(!nzchar(prior_muni) & nzchar(later_muni))
   next_hits <- sf::st_intersects(sf::st_point_on_surface(cases[query]), next_source)
   next_muni <- municipality(next_hits, next_source$Kommunkod)
@@ -109,7 +116,7 @@ if (historic) {
     area <- local_overlap_area(cases[i], coverage_union(sf::st_geometry(next_source)[h]))
     if (area >= .95 * geo_area(cases[i])) {
       prior_muni[i] <- next_muni[j]
-      municipal_basis[i] <- "2022 electoral and 2026 administrative corroboration"
+      municipal_basis[i] <- paste(next_year, "electoral and 2026 administrative corroboration")
     }
   }
 }
@@ -133,16 +140,52 @@ faces$rule[administrative_rule] <- if (historic) {
   paste("Municipal evidence from", municipal_basis[administrative_rule])
 } else "Municipality corroborated by 2018 electoral and September 2026 administrative sources"
 faces$review_required <- faces$area_m2 >= 100 | grepl("Nearest", faces$rule)
-if (historic) faces$review_required <- faces$review_required | municipal_basis != "2018 and 2026"
+if (historic) faces$review_required <- faces$review_required | municipal_basis != municipal_baseline
 faces$evidence_class <- ifelse(faces$review_required, "D", ifelse(administrative_rule, "B", "C"))
 faces$verified <- FALSE
 faces$completion_kind <- c(rep("Previously unallocated domain atom", length(pending)),
   rep("Dry enclosed source void on the original noded network", length(selected)))
-faces$municipality_observed_2018 <- municipality(prev_pins, districts)
+faces[[paste0("municipality_observed_", municipal_year)]] <- municipality(prev_pins, districts)
 faces$municipality_evidence_basis <- municipal_basis
 faces$municipality_observed_2026 <- later_muni
 faces$municipality_share_2026 <- admin_share
 
+if (cfg$year == 2014L) {
+  # Carry only the assessed land footprints into the completed domain. Water
+  # and scale-specific component selection follow the shared profile workflow.
+  decision_file <- file.path(stage, "evidence", "island_assessments_2014.gpkg")
+  land <- read(decision_file, "review_decisions")
+  sf::st_geometry(land) <- from_planar(geos::geos_set_precision(as_planar(sf::st_geometry(land)), grid),
+    sf::st_crs(old))
+  stopifnot(all(land$operation == "add"), all(land$district_code %in% original$Valdistriktskod))
+  near <- sf::st_intersects(land, old)
+  residual <- lapply(seq_len(nrow(land)), function(i) {
+    footprint <- sf::st_geometry(land)[i]
+    if (!length(near[[i]])) return(footprint)
+    coverage_overlay(footprint, coverage_union(sf::st_geometry(old)[near[[i]]]), "difference")
+  })
+  sf::st_geometry(land) <- do.call(c, residual)
+  land <- land[!sf::st_is_empty(land), ]
+  stopifnot(!nrow(overlap_faces(land, "case_id")))
+  island_ref <- land
+  island <- f[rep(NA_integer_, nrow(land)), ]
+  sf::st_geometry(island) <- sf::st_geometry(land)
+  island$reconstruction_id <- land$case_id
+  island$event_id <- cfg$event_date
+  island$assigned_id <- island$candidate_ids <- land$district_code
+  island$original_claim_count <- 0L
+  island$original_ids <- ""
+  island$alternative_ids <- land$alternatives
+  island$rule <- paste(land$rule, land$source)
+  island$evidence_class <- "D"
+  island$verified <- FALSE
+  island$review_required <- TRUE
+  island$administrative_municipalities <- substr(land$district_code, 1L, 4L)
+  island$water_context <- "Common-mask land only"
+  island$mapped_water_m2 <- 0
+  island$completion_kind <- "Restore documented land component; electoral ownership inferred"
+  island$area_m2 <- geo_area(island)
+} else {
 # Restore the land component without expanding the disputed offshore extent.
 island_source <- file.path(stage, "evidence", "source_extent_exceptions.gpkg")
 island_ref <- read(island_source, "later_island_reference")
@@ -171,11 +214,12 @@ island$completion_kind <- "Restore documented land component; electoral ownershi
 sf::st_geometry(island) <- from_planar(geos::geos_set_precision(as_planar(sf::st_geometry(island_ref)), grid),
   sf::st_crs(old))
 island$area_m2 <- geo_area(island)
+}
 faces <- dplyr::bind_rows(faces, island)
 
 write(completion$scores, "completion_candidate_scores")
 write(sf::st_drop_geometry(faces), "completion_assignments")
-updated <- dplyr::bind_rows(f[-pending, ], faces)
+updated <- dplyr::bind_rows(f[!is.na(f$assigned_id), ], faces)
 stopifnot(!anyNA(updated$assigned_id))
 change <- which(old$Valdistriktskod %in% faces$assigned_id)
 changed <- reassemble_national_faces(updated[updated$assigned_id %in% old$Valdistriktskod[change], ], old[change, ])

@@ -5,12 +5,22 @@ source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diag
   "geography_candidates", "topology_repair", "coverage_reconstruction",
   "production_electoral_coverage", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 2L)
+if (!any(startsWith(args, "--year="))) args <- c("--year=2018", args)
+run <- historical_election_args(args)
+args <- run$args
+config <- run$config
+stopifnot(length(args) == 2L, config$year %in% c(2014L, 2018L))
+reference <- if (config$year == 2014L) election_2018 else election_2022
+pairs <- if (config$year == 2014L) "2014_2018" else c("2018_2022", "2018_2026")
 out <- file.path(args[2L], "evidence")
 read <- read_workflow_layer
-prior <- read(file.path(out, "island_assessments_2018.gpkg"), "previous_island_assessments")
-archived <- read(official_stage_file(args[1L], election_2018), "analysis")
-later_archive <- read(official_stage_file(election_2022$staging, election_2022), "analysis")
+prior_dir <- if (config$year == 2014L) file.path(args[1L], "evidence") else out
+if (file.exists(file.path(out, sprintf("island_assessments_%d.gpkg", config$year)))) prior_dir <- out
+prior <- read(file.path(prior_dir, sprintf("island_assessments_%d.gpkg", config$year)), "previous_island_assessments")
+archived <- read(official_stage_file(args[1L], config), "analysis")
+later_archive <- read(official_stage_file(reference$staging, reference), "analysis")
+own_source <- sprintf("source_%d_m2", config$year)
+next_source <- sprintf("source_%d_m2", reference$year)
 covered_area <- function(g, x, hits) {
   vapply(seq_along(g), function(i) {
     h <- hits[[i]]
@@ -18,10 +28,10 @@ covered_area <- function(g, x, hits) {
     sum(geo_area(coverage_union(coverage_overlay(sf::st_geometry(x)[h], g[i]))))
   }, numeric(1L))
 }
-records <- dplyr::bind_rows(lapply(c("2018_2022", "2018_2026"), function(pair) {
+records <- dplyr::bind_rows(lapply(pairs, function(pair) {
   path <- file.path(args[2L], "land-review", pair, "indexed_component_screen.gpkg")
   x <- read(path, "reference_parts")
-  x <- x[x$essentially_missing_2018 & !x$touches_other_reference_district, ]
+  x <- x[x[[paste0("essentially_missing_", config$year)]] & !x$touches_other_reference_district, ]
   g <- sf::st_geometry(x)
   hits <- sf::st_intersects(g, prior)
   x$previous_review_m2 <- covered_area(g, prior, hits)
@@ -31,10 +41,10 @@ records <- dplyr::bind_rows(lapply(c("2018_2022", "2018_2026"), function(pair) {
     area <- local_overlap_area(rep(g[i], length(h)), sf::st_geometry(prior)[h])
     paste(prior$case_id[h[area > .01]], collapse = "|")
   }, character(1L))
-  x$source_2018_m2 <- covered_area(g, archived, sf::st_intersects(g, archived))
-  x$source_2022_m2 <- covered_area(g, later_archive, sf::st_intersects(g, later_archive))
+  x[[own_source]] <- covered_area(g, archived, sf::st_intersects(g, archived))
+  x[[next_source]] <- covered_area(g, later_archive, sf::st_intersects(g, later_archive))
   x$mapped_land_m2 <- vapply(seq_along(g), function(i) {
-    mark <- mark_window(election_2018$mark, sf::st_bbox(g[i]))
+    mark <- mark_window(config$mark, sf::st_bbox(g[i]))
     mark <- mark[!mark$objekttypnr %in% c(as.integer(topografi50_water_types), 2648L), ]
     covered_area(g[i], mark, list(seq_len(nrow(mark))))
   }, numeric(1L))
@@ -44,8 +54,8 @@ records <- dplyr::bind_rows(lapply(c("2018_2022", "2018_2026"), function(pair) {
   x$review_status <- dplyr::case_when(
     x$mapped_land_m2 < .99 * x$ref_area_m2 ~ "Later footprint has incomplete mapped land support",
     x$previous_review_m2 >= .99 * x$ref_area_m2 ~ "Already recorded in the earlier case inventory",
-    x$source_2018_m2 >= .99 * x$ref_area_m2 ~ "2018 electoral source supports extent; inspect original mask and ownership",
-    TRUE ~ "Additional review candidate; date the land extent and establish the 2018 ward")
+    x[[own_source]] >= .99 * x$ref_area_m2 ~ paste(config$year, "electoral source supports extent; inspect original mask and ownership"),
+    TRUE ~ paste("Additional review candidate; date the land extent and establish the", config$year, "ward"))
   x
 }))
 records <- records[order(-records$ref_area_m2), ]

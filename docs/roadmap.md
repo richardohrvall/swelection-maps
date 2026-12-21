@@ -3,9 +3,10 @@
 ## Processing and research priorities
 
 1. **General elections, 2002–2026.** Preserve the approved 2026, 2022
-   and 2018 v1 releases and their evidence. The 2018 release includes the
-   deduplicated land-review cases for later harmonisation. The next
-   processing stage is 2014 and awaits separate authorisation.
+   2018 and 2014 v1 releases and their evidence. The 2018 and 2014
+   releases retain case-level land-review evidence for later
+   harmonisation. Use the approved 2014 release as the primary
+   land-coverage reference for the 2010 candidate.
    Check date, geographic scope, CRS and character
    identifiers against the official district lists and results for each
    event. Derive higher levels from validated coverage and verified
@@ -17,8 +18,16 @@
    unresolved electoral ownership separately.
    [2026 release specification](production_electoral_geography.md) ·
    [2022 production release](production_2022.md) ·
-   [2018 production release](production_2018.md) · [Open questions](open_questions.md)
-2. **Supplementary elections.** Cover re-elections after verifying the
+   [2018 production release](production_2018.md) ·
+   [2014 production release](production_2014.md) · [Open questions](open_questions.md)
+2. **Aggregated election geographies.** After completing the ordinary
+   elections from 2002 through 2026, derive geometries for municipalities,
+   counties, municipal constituencies, regional constituencies and
+   parliamentary constituencies from the validated district coverage and
+   verified memberships for each election. The deliverables cover these
+   five levels. Distribute the versioned geographies through GitHub Releases
+   and make them accessible through `swelections`.
+3. **Supplementary elections.** Cover re-elections after verifying the
    legally applicable geographic division, event scope and district
    identifiers. Include the 2003 euro referendum and European Parliament
    elections, including 2004. Seek original geometry and dated division
@@ -27,7 +36,7 @@
    administrative evidence. Preserve the uncertainty and distinguish
    ordinary geographic districts from collection districts.
    [Historical sources](historical_sources.md)
-3. **Geographical harmonisation.** Develop versioned crosswalks across
+4. **Geographical harmonisation.** Develop versioned crosswalks across
    elections and to DeSO. Treat identifiers as election-specific and
    establish geometric continuity independently of code reuse or official
    comparability. Preserve separate records of within-election repairs,
@@ -38,7 +47,7 @@
    where authorised, individual-level register data in a controlled
    research environment. Keep register data outside package and public
    release files. [Official comparability dataset](../data/comparability.md)
-4. **Historical extension, 1998 and earlier.** Search for original
+5. **Historical extension, 1998 and earlier.** Search for original
    geometries, event-specific district lists and boundary decisions before
    inferring any geography. Record evidence, geometric uncertainty and
    separate geographic and results coverage when only part of an election

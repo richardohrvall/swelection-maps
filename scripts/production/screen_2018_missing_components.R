@@ -2,15 +2,19 @@ source("R/project_workflow.R", encoding = "UTF-8")
 source_workflow_modules(c("reference_water", "geography_candidates", "geography_diagnostics", "topology_repair",
   "coverage_reconstruction", "exclusive_electoral_coverage", "production_electoral_coverage"))
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 3L, args[3L] %in% c("2022", "2026"))
+own_year <- if (length(args) == 4L) args[4L] else "2018"
+stopifnot(length(args) %in% c(3L, 4L),
+  (own_year == "2018" && args[3L] %in% c("2022", "2026")) ||
+    (own_year == "2014" && args[3L] == "2018"))
 stage <- args[1L]
 review <- args[2L]
 year <- args[3L]
-out <- file.path(review, "land-review", paste0("2018_", year))
+comparison <- paste(own_year, year, sep = "_")
+out <- file.path(review, "land-review", comparison)
 checkpoint <- file.path(out, "component-checkpoints")
 dir.create(checkpoint, recursive = TRUE, showWarnings = FALSE)
 read <- read_workflow_layer
-delta_path <- file.path(stage, "land-review", paste0("2018_", year), "land_coverage_differences.gpkg")
+delta_path <- file.path(stage, "land-review", comparison, "land_coverage_differences.gpkg")
 land_path <- file.path(review, "analysis_land.gpkg")
 ref_path <- file.path(paste0("output/production-", year), "v1/analysis_land.gpkg")
 files <- c(delta_path, land_path, ref_path)
@@ -52,7 +56,7 @@ for (county in sort(unique(later$Länskod[owners]))) {
   native <- native[missing]
   hits_old <- geos::geos_strtree_query(old_tree, native)
   hits_ref <- geos::geos_strtree_query(ref_tree, native)
-  part$covered_2018_m2 <- vapply(seq_along(native), function(i) {
+  part[[paste0("covered_", own_year, "_m2")]] <- vapply(seq_along(native), function(i) {
     j <- hits_old[[i]]
     if (!length(j)) return(0)
     sum(geos::geos_area(geos::geos_intersection(native[i], old[j])), na.rm = TRUE)
@@ -70,11 +74,12 @@ for (county in sort(unique(later$Länskod[owners]))) {
 }
 records <- dplyr::bind_rows(lapply(list.files(checkpoint, full.names = TRUE, pattern = "[.]rds$"),
   function(path) readRDS(path)$rows))
-records$essentially_missing_2018 <- records$covered_2018_m2 < .01 * records$ref_area_m2
+missing <- records[[paste0("covered_", own_year, "_m2")]] < .01 * records$ref_area_m2
+records[[paste0("essentially_missing_", own_year)]] <- missing
 records$classification <- ifelse(records$touches_other_reference_district,
   "Cross-district component requires a local connected-footprint review",
-  ifelse(records$essentially_missing_2018, "Detached part; historical extent and ownership require evidence",
-    "Reference part retains some 2018 land extent"))
+  ifelse(missing, "Detached part; historical extent and ownership require evidence",
+    paste("Reference part retains some", own_year, "land extent")))
 readr::write_csv(sf::st_drop_geometry(records), file.path(out, "indexed_component_screen.csv"))
 dest <- file.path(out, "indexed_component_screen.gpkg")
 if (!file.exists(dest)) sf::st_write(records, dest, "reference_parts", quiet = TRUE)

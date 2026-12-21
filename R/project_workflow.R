@@ -13,7 +13,7 @@ historical_election_args <- function(args = commandArgs(trailingOnly = TRUE)) {
   year_arg <- startsWith(args, "--year=")
   stopifnot(sum(year_arg) <= 1L)
   year <- if (any(year_arg)) sub("^--year=", "", args[year_arg]) else "2022"
-  stopifnot(year %in% c("2018", "2022"))
+  stopifnot(year %in% c("2014", "2018", "2022"))
   config_env <- new.env()
   source(file.path("config", paste0("election_", year, ".R")), local = config_env, encoding = "UTF-8")
   list(args = args[!year_arg], config = config_env[[paste0("election_", year)]],

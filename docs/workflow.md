@@ -8,6 +8,8 @@ The 2022 release uses `config/election_2022.R` and the
 [2022 staging, acceptance and publication workflow](production_2022.md).
 The 2018 release uses `config/election_2018.R` and the
 [2018 staging, review and publication workflow](production_2018.md).
+The 2014 release uses `config/election_2014.R` and the
+[2014 staging, review and publication workflow](production_2014.md).
 
 | Location | Role |
 |---|---|
@@ -21,6 +23,7 @@ The 2018 release uses `config/election_2018.R` and the
 | `output/production-2026/v1/` | Canonical 2026 GeoPackages, checksums and `evidence/` directory. |
 | `output/production-2022/v1/` | Canonical 2022 GeoPackages, checksums and `evidence/` directory. |
 | `output/production-2018/v1/` | Canonical 2018 GeoPackages, approved visual review, checksums and land-review evidence. |
+| `output/production-2014/v1/` | Canonical 2014 GeoPackages, approved visual review, checksums and land-review evidence. |
 | `output/release-staging-2026/`, other `output/` directories | Staging, retained checkpoints, diagnostic tables, experimental geometries and rendered reports. |
 | `output/release-staging-2022/` | Candidate profiles, independent QA and 2022–2026 comparison. |
 | `output/release-staging-2018/` | 2018 candidate profiles, retained checkpoints and comparisons with 2022 and 2026. |

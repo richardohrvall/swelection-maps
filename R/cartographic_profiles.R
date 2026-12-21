@@ -102,7 +102,8 @@ cartographic_mask_overlap <- function(mask, coverage) {
 # Compare directional area in bounded windows instead of overlaying all county
 # shoreline pieces at once. The same tile boundary clips both inputs, and
 # only the non-overlapping tile interiors are counted towards area.
-lake_domain_directions <- function(expected, written, tile_m = 25000, numerical_m = .002, only_windows = NULL) {
+lake_domain_directions <- function(expected, written, tile_m = 25000, numerical_m = .002,
+                                   only_windows = NULL, record_residual = NULL) {
   crs <- sf::st_crs(expected)
   windows <- only_windows
   if (is.null(windows)) {
@@ -139,8 +140,14 @@ lake_domain_directions <- function(expected, written, tile_m = 25000, numerical_
   rows <- lapply(which(lengths(near[[1L]]) + lengths(near[[2L]]) > 0L), function(i) {
     a <- clip(sources[[1L]], near[[1L]][[i]], i)
     b <- clip(sources[[2L]], near[[2L]][[i]], i)
-    missing <- metric(geos::geos_difference(a, b))
-    excess <- metric(geos::geos_difference(b, a))
+    missing_geometry <- geos::geos_difference(a, b)
+    excess_geometry <- geos::geos_difference(b, a)
+    missing <- metric(missing_geometry)
+    excess <- metric(excess_geometry)
+    if (!is.null(record_residual)) {
+      if (missing[["core_m2"]] > 0) record_residual("missing", i, missing_geometry)
+      if (excess[["core_m2"]] > 0) record_residual("excess", i, excess_geometry)
+    }
     data.frame(tile = i, tile_x = rect[[i]][["xmin"]], tile_y = rect[[i]][["ymin"]],
       missing_m2 = missing[["area_m2"]], excess_m2 = excess[["area_m2"]],
       missing_core_m2 = missing[["core_m2"]], excess_core_m2 = excess[["core_m2"]])

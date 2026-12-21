@@ -32,13 +32,26 @@ if (!exact || profile == "analysis_full") {
 }
 if (profile == "analysis_full") {
   message("Independent national analytical-domain overlay")
-  intended <- sf::st_geometry(read(file.path(e, sprintf("uncertainty_%d.gpkg", config$year)), "intended_full_domain"))
+  completed <- file.path(e, sprintf("completion_%d.gpkg", config$year))
+  has_completion <- config$year == 2014L && file.exists(completed)
+  support <- if (has_completion) completed else file.path(e, sprintf("uncertainty_%d.gpkg", config$year))
+  intended <- sf::st_geometry(read(support, "intended_full_domain"))
   actual <- if (exact) coverage_dissolve_faces(g) else coverage_union(g)
   directions <- lake_domain_directions(intended, actual)
-  prior <- read_workflow_csv(file.path(e, "analysis_full_qa.csv"))
-  qa$unallocated_faces <- prior$unallocated_faces
-  qa$unallocated_m2 <- prior$unallocated_m2
-  qa$dry_voids_pending_documentary_review_m2 <- prior$excluded_dry_void_area_pending_review_m2
+  write(directions, "domain_tiles")
+  if (has_completion) {
+    faces <- readRDS(file.path(out, "completed_face_checkpoint.rds"))
+    unknown <- is.na(faces$assigned_id)
+    dry <- read_workflow_csv(file.path(e, "dry_void_network_account.csv"))
+    qa$unallocated_faces <- sum(unknown)
+    qa$unallocated_m2 <- sum(faces$area_m2[unknown])
+    qa$dry_voids_pending_documentary_review_m2 <- sum(dry$original_area_m2[dry$atoms == 0L])
+  } else {
+    prior <- read_workflow_csv(file.path(e, "analysis_full_qa.csv"))
+    qa$unallocated_faces <- prior$unallocated_faces
+    qa$unallocated_m2 <- prior$unallocated_m2
+    qa$dry_voids_pending_documentary_review_m2 <- prior$excluded_dry_void_area_pending_review_m2
+  }
   qa$unresolved_marine_candidates <- 0L
   qa$exact_water_base_edges <- NA
 
