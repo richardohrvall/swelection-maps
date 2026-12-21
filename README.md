@@ -19,6 +19,7 @@ classification `oförändrat` can include boundary changes.
 - [2018 production profiles, visual review and remaining land differences](docs/production_2018.md)
 - [2014 production profiles, visual review and remaining land differences](docs/production_2014.md)
 - [2010 production profiles, visual review and remaining land differences](docs/production_2010.md)
+- [Name review for approved electoral geographies](docs/geography_name_review.md)
 
 | General election | Canonical local release | Ordinary geographic districts |
 |---|---|---:|
