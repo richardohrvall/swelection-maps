@@ -33,7 +33,7 @@ if (!exact || profile == "analysis_full") {
 if (profile == "analysis_full") {
   message("Independent national analytical-domain overlay")
   completed <- file.path(e, sprintf("completion_%d.gpkg", config$year))
-  has_completion <- config$year == 2014L && file.exists(completed)
+  has_completion <- config$year <= 2014L && file.exists(completed)
   support <- if (has_completion) completed else file.path(e, sprintf("uncertainty_%d.gpkg", config$year))
   intended <- sf::st_geometry(read(support, "intended_full_domain"))
   actual <- if (exact) coverage_dissolve_faces(g) else coverage_union(g)

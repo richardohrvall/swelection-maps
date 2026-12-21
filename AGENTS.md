@@ -26,7 +26,8 @@ districts or to other small-area geographies such as DeSO.
 - Generated outputs should go in `output/` or `data/processed/`, not in `data/raw/`.
 - Preserve approved outputs by version. The canonical releases are
   `output/production-2026/v1/`, `output/production-2022/v1/`,
-  `output/production-2018/v1/` and `output/production-2014/v1/`.
+  `output/production-2018/v1/`, `output/production-2014/v1/` and
+  `output/production-2010/v1/`.
   Take file names and SHA-256 values from each release manifest and
   keep the QA and uncertainty evidence with the release.
   The 2018 release preserves the approved `review-r5` report, the
@@ -116,6 +117,22 @@ official boundaries for validation. For a re-election, verify the legally
 applicable district division, identifiers and scope before reusing the
 preceding ordinary geography. Collection districts have no ordinary
 district polygon.
+
+## Geographic names
+
+- Use Valmyndigheten's final official election results as the authority for
+  geographic names. Apply this to districts, municipalities, counties and
+  constituencies at all electoral levels.
+- Join geometry and results by election-specific geographic identifiers and
+  applicable ballot membership. Names are descriptive attributes.
+- Normalise leading, trailing and repeated whitespace with
+  `stringr::str_squish()` or equivalent. Keep official spelling unless a
+  documented source supports a change.
+- Retain the original GIS and result names in source and review evidence.
+  Preserve historical name changes. Record and separately review substantial
+  name conflicts.
+- Preserve approved geographic files when reviewing name conflicts. Apply the
+  naming rules during later distribution and `swelections` integration.
 
 ## Longitudinal work
 

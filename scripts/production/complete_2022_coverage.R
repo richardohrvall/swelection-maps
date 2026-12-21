@@ -80,14 +80,15 @@ cases <- sf::st_geometry(faces)
 
 # Historical geometry is used only as corroboration on the existing 2022
 # footprints. A shared district code is never evidence of continuity.
-historic <- cfg$year %in% c(2014L, 2018L)
+historic <- cfg$year <= 2018L
 prev_path <- if (historic) cfg$municipal_source else
   Sys.glob("data/raw/valmyndigheten/2018/valdistrikt/nationwide/*/alla_valdistrikt.shp")
 stopifnot(length(prev_path) == 1L)
 prev <- read(prev_path)
 later <- read(cfg$administrative, "kommun")
 stopifnot(sf::st_crs(prev) == sf::st_crs(old), sf::st_crs(later) == sf::st_crs(old))
-districts <- if (historic) prev$KOM else substr(prev$VD, 1, 4)
+districts <- if (historic) prev[[if (is.null(cfg$municipal_code_col)) "KOM" else cfg$municipal_code_col]] else
+  substr(prev$VD, 1, 4)
 stopifnot(is.character(districts), length(districts) == nrow(prev), all(grepl("^[0-9]{4}$", districts)))
 prev_pins <- sf::st_intersects(sf::st_point_on_surface(cases), prev)
 later_pins <- sf::st_intersects(sf::st_point_on_surface(cases), later)
@@ -150,10 +151,10 @@ faces$municipality_evidence_basis <- municipal_basis
 faces$municipality_observed_2026 <- later_muni
 faces$municipality_share_2026 <- admin_share
 
-if (cfg$year == 2014L) {
+if (cfg$year <= 2014L) {
   # Carry only the assessed land footprints into the completed domain. Water
   # and scale-specific component selection follow the shared profile workflow.
-  decision_file <- file.path(stage, "evidence", "island_assessments_2014.gpkg")
+  decision_file <- file.path(stage, "evidence", sprintf("island_assessments_%d.gpkg", cfg$year))
   land <- read(decision_file, "review_decisions")
   sf::st_geometry(land) <- from_planar(geos::geos_set_precision(as_planar(sf::st_geometry(land)), grid),
     sf::st_crs(old))

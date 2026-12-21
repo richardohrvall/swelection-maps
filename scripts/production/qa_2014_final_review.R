@@ -3,13 +3,17 @@ source("config/election_2014.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "geography_candidates", "geography_diagnostics",
   "topology_repair", "coverage_reconstruction", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
+if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
+run <- historical_election_args(args)
+args <- run$args
+cfg <- run$config
 stopifnot(length(args) == 3L)
 before <- args[1L]
 after <- args[2L]
 profile <- args[3L]
 out <- file.path(after, "evidence")
-first <- file.path(election_2014$staging, "review-r1")
-second <- file.path(election_2014$staging, "review-r2")
+first <- file.path(cfg$staging, "review-r1")
+second <- file.path(cfg$staging, "review-r2")
 read <- read_workflow_layer
 csv <- read_workflow_csv
 write <- function(x, suffix) readr::write_csv(x, file.path(out, paste0(profile, "_", suffix, ".csv")))
@@ -19,15 +23,25 @@ stopifnot(same_geography_attributes(prior, x))
 g <- sf::st_geometry(x)
 old <- sf::st_geometry(prior)
 changed <- which(!vapply(seq_along(g), function(i) identical(g[[i]], old[[i]]), logical(1L)))
-decisions <- read(file.path(out, "local_review_decisions.gpkg"), "review_decisions")
+decisions_file <- file.path(out, paste0(profile, "_final_decisions.gpkg"))
+if (!file.exists(decisions_file)) {
+  decisions_file <- file.path(out, if (cfg$year == 2010L) "domain_correction_decisions.gpkg" else "local_review_decisions.gpkg")
+}
+decisions <- read(decisions_file, "review_decisions")
 decisions <- decisions[vapply(strsplit(decisions$profiles, "|", fixed = TRUE),
   function(active) profile %in% active, logical(1L)), ]
 code <- x$Valdistriktskod
 planned <- decisions$district_code
-if (profile == "analysis_land") {
-  seams <- csv(file.path(out, "analysis_land_seam_corrections.csv"),
+seam_file <- file.path(out, "analysis_land_seam_corrections.csv")
+if (profile == "analysis_land" && file.exists(seam_file)) {
+  seams <- csv(seam_file,
     col_types = readr::cols(district_code = readr::col_character()))
   planned <- union(planned, seams$district_code)
+}
+numeric_file <- file.path(out, paste0(profile, "_numerical_edits.csv"))
+if (cfg$year == 2010L && file.exists(numeric_file)) {
+  edits <- csv(numeric_file, col_types = readr::cols(district_code = readr::col_character()))
+  planned <- union(planned, edits$district_code)
 }
 stopifnot(all(code[changed] %in% planned))
 delta <- paired_polygon_overlay(old[changed], g[changed], "symmetric_difference")
@@ -80,9 +94,12 @@ local_directions <- function(expected, observed, grid, p) {
 }
 
 if (profile == "analysis_full") {
-  domain <- sf::st_geometry(read(file.path(first, "evidence/completion_2014.gpkg"), "intended_full_domain"))
-  earlier <- read(file.path(before, "evidence/analysis_full_actual_amendments.gpkg"), "actual_amendments")
-  domain <- c(domain, sf::st_geometry(earlier[earlier$operation == "add", ]))
+  domain <- sf::st_geometry(read(file.path(first, "evidence", sprintf("completion_%d.gpkg", cfg$year)), "intended_full_domain"))
+  earlier_path <- file.path(before, "evidence/analysis_full_actual_amendments.gpkg")
+  if (file.exists(earlier_path)) {
+    earlier <- read(earlier_path, "actual_amendments")
+    domain <- c(domain, sf::st_geometry(earlier[earlier$operation == "add", ]))
+  }
   # The residual repairs restore the old intended domain. Only the two
   # documented islands extend it.
   islands <- decisions[grepl("LAND-COMPONENT", decisions$case_id, fixed = TRUE), ]
@@ -93,20 +110,25 @@ if (profile == "analysis_full") {
   original <- dplyr::bind_rows(lapply(list.files(file.path(first, "checkpoints/domain-qa/analysis_land"),
     full.names = TRUE), csv, col_types = readr::cols(county_code = readr::col_character())))
   domains <- read(file.path(first, "water-base/analysis_land_water_domain.gpkg"), "county_water_domains")
-  earlier <- read(file.path(before, "evidence/land_extension_decisions.gpkg"), "review_decisions")
-  water <- read(file.path(second, "evidence/analysis_land_water_review_decisions.gpkg"), "review_decisions")
-  geography <- decisions[!grepl("^2014-land-", decisions$case_id), ]
-  policy <- dplyr::bind_rows(lapply(list(earlier, water, geography), function(p) {
-    fields <- sf::st_drop_geometry(p)[, c("operation", "district_code")]
-    sf::st_sf(fields, geometry = sf::st_geometry(p))
-  }))
-  residuals <- read(file.path(out, "land_domain_residual.gpkg"), "residual_with_core")
-  affected_counties <- unique(c(delta$county_code, substr(decisions$district_code, 1, 2), residuals$county))
+  if (cfg$year == 2010L) {
+    policy <- decisions
+  } else {
+    earlier <- read(file.path(before, "evidence/land_extension_decisions.gpkg"), "review_decisions")
+    water <- read(file.path(second, "evidence/analysis_land_water_review_decisions.gpkg"), "review_decisions")
+    geography <- decisions[!grepl("^2014-land-", decisions$case_id), ]
+    policy <- dplyr::bind_rows(lapply(list(earlier, water, geography), function(p) {
+      fields <- sf::st_drop_geometry(p)[, c("operation", "district_code")]
+      sf::st_sf(fields, geometry = sf::st_geometry(p))
+    }))
+  }
+  flagged <- original[original$missing_core_m2 + original$excess_core_m2 > 0, ]
+  affected_counties <- unique(c(delta$county_code, substr(decisions$district_code, 1, 2), flagged$county_code))
   local <- dplyr::bind_rows(lapply(sort(affected_counties), function(county) {
     p <- policy[substr(policy$district_code, 1, 2) == county, ]
     planned <- decisions[substr(decisions$district_code, 1, 2) == county, ]
-    grid <- tile_grid(c(sf::st_geometry(delta[delta$county_code == county, ]), sf::st_geometry(planned),
-      sf::st_geometry(residuals[residuals$county == county, ])))
+    grid <- unique(dplyr::bind_rows(
+      tile_grid(c(sf::st_geometry(delta[delta$county_code == county, ]), sf::st_geometry(planned))),
+      flagged[flagged$county_code == county, c("tile_x", "tile_y")]))
     check <- local_directions(sf::st_geometry(domains[domains$county_code == county, ]),
       g[x$Länskod == county], grid, p)
     if (nrow(check)) check$county_code <- county
@@ -131,7 +153,20 @@ if (profile %in% c("analysis_full", "analysis_land")) {
   totals <- colSums(tiles[area_columns])
 } else totals <- unlist(qa[area_columns]) + colSums(metrics[area_columns])
 for (column in area_columns) qa[[column]] <- totals[[column]]
-districts <- district_qa(x, "2014 final local review", expected_n = election_2014$expected_districts)
+water_summary <- file.path(out, paste0(profile, "_water_review_summary.csv"))
+if (cfg$year == 2010L && file.exists(water_summary)) {
+  qa$unresolved_marine_candidates <- csv(water_summary)$unresolved_water_cases
+  water_path <- file.path(out, paste0(profile, "_water_review_decisions.gpkg"))
+  if ("recorded_intentional_omissions_m2" %in% names(qa) && file.exists(water_path)) {
+    water <- read(water_path, "review_decisions")
+    edits_path <- file.path(out, paste0(profile, "_amendment_qa.csv"))
+    if (profile == "analysis_land") edits_path <- file.path(after, "land-before-seams", "evidence", basename(edits_path))
+    edits <- csv(edits_path)
+    qa$recorded_intentional_omissions_m2 <- qa$recorded_intentional_omissions_m2 +
+      sum(edits$changed_area_m2[edits$case_id %in% water$case_id])
+  }
+}
+districts <- district_qa(x, paste(cfg$year, "final local review"), expected_n = cfg$expected_districts)
 for (column in names(districts)) qa[[column]] <- districts[[column]]
 qa$qgis_exact_edges <- isTRUE(jsonlite::fromJSON(file.path(after, paste0(profile, "_qgis.json")))$results$IS_VALID)
 if (qa$qgis_exact_edges) {

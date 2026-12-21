@@ -4,6 +4,7 @@ completion_candidates <- function(faces, districts, reference, precedence, grid_
   accepted <- sf::st_geometry(districts)
   code <- districts$Valdistriktskod
   neighbours <- sf::st_intersects(g, accepted)
+  boundaries <- sf::st_boundary(accepted)
   pins <- suppressWarnings(sf::st_point_on_surface(g))
   anchors <- suppressWarnings(sf::st_point_on_surface(accepted))
   decisions <- lapply(seq_along(g), function(i) {
@@ -12,8 +13,7 @@ completion_candidates <- function(faces, districts, reference, precedence, grid_
     candidates <- unique(c(listed, neighbours[[i]]))
     stopifnot(length(candidates) > 0L, !anyNA(candidates))
     j <- rep(i, length(candidates))
-    border <- suppressWarnings(sf::st_intersection(sf::st_boundary(g[i]),
-                                                   sf::st_boundary(accepted[candidates])))
+    border <- suppressWarnings(sf::st_intersection(sf::st_boundary(g[i]), boundaries[candidates]))
     pairs <- attr(border, "idx")
     edge <- numeric(length(candidates))
     edge[pairs[, 2L]] <- as.numeric(sf::st_length(border))

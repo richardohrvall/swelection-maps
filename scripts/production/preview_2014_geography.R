@@ -3,12 +3,20 @@ source("R/review_map_inputs.R", encoding = "UTF-8")
 source("config/election_2014.R", encoding = "UTF-8")
 source_workflow_modules(c("reference_water", "geography_diagnostics", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
+if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
+run <- historical_election_args(args)
+args <- run$args
+cfg <- run$config
+year <- cfg$year
+ref_year <- year + 4L
 stopifnot(length(args) == 2L)
+stopifnot(year %in% c(2010L, 2014L))
 base <- args[1L]
 stage <- args[2L]
 out <- file.path(stage, "evidence")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
-version <- paste0("2014-", basename(stage))
+version <- paste0(year, "-", basename(stage))
+report_name <- sprintf("%d_review.html", year)
 generated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")
 profiles <- c("analysis_full", "analysis_land", cartographic_settings()$profile)
 settings <- cartographic_settings()
@@ -25,32 +33,44 @@ qa_summary <- dplyr::bind_rows(lapply(seq_along(profiles), function(i) {
   if (!file.exists(qa_files[i])) return(data.frame(profile = profiles[i], overall_geometry_pass = NA))
   dplyr::mutate(read_workflow_csv(qa_files[i]), profile = profiles[i], .before = 1L)
 }))
-comparison <- file.path(stage, "land-review", "2014_2018", "land_coverage_totals.csv")
+comparison <- file.path(stage, "land-review", paste(year, ref_year, sep = "_"), "land_coverage_totals.csv")
 components <- file.path(dirname(comparison), "indexed_component_screen.csv")
 assessments <- file.path(out, "indexed_missing_component_assessments.csv")
-coverage_reviewed <- all(file.exists(c(comparison, components, assessments)))
+historical_evidence <- file.path(out, "indexed_component_historical_evidence.csv")
+coverage_reviewed <- all(file.exists(c(comparison, components, assessments))) &&
+  (year != 2010L || file.exists(historical_evidence))
 technical_pass <- all(available) && all(qa_summary$overall_geometry_pass %in% TRUE)
 review1 <- file.path(base, "review-r1", "evidence")
-island_file <- file.path(out, "island_assessments_2014.gpkg")
-if (!file.exists(island_file)) island_file <- file.path(base, "evidence", "island_assessments_2014.gpkg")
-conservative <- file.path(out, "conservative_2014.gpkg")
-if (!file.exists(conservative)) conservative <- file.path(review1, "conservative_2014.gpkg")
+island_name <- sprintf("island_assessments_%d.gpkg", year)
+island_file <- file.path(out, island_name)
+if (!file.exists(island_file)) island_file <- file.path(base, "evidence", island_name)
+conservative_name <- sprintf("conservative_%d.gpkg", year)
+conservative <- file.path(out, conservative_name)
+if (!file.exists(conservative)) conservative <- file.path(review1, conservative_name)
 extension <- file.path(out, "land_extension_decisions.gpkg")
 local_review <- file.path(out, "local_review_decisions.gpkg")
-manifest <- data.frame(year = election_2014$year, event_date = election_2014$event_date,
+if (year == 2010L && !file.exists(local_review)) {
+  local_review <- file.path(out, "domain_correction_decisions.gpkg")
+}
+manifest <- data.frame(year = year, event_date = cfg$event_date,
   release_version = version, profile = profiles, file = files, layer = profiles,
   bytes = file.info(paths)$size, checksum_sha256 = sha256,
   profile_qa_pass = qa_summary$overall_geometry_pass, land_screen_complete = coverage_reviewed,
   status = if (technical_pass && coverage_reviewed) "pending_review" else "review_only_blocked",
-  districts = election_2014$expected_districts, water_vintage = election_2014$water_vintage,
+  districts = cfg$expected_districts, water_vintage = cfg$water_vintage,
   lake_min_km2 = c(NA_real_, 0, settings$lake_km2), island_min_km2 = c(NA_real_, 0, settings$island_km2),
   source_checkpoint = file.path(base, "source_checkpoint.csv"),
-  assignment_evidence = file.path(review1, "completion_2014.gpkg"),
+  assignment_evidence = file.path(review1, sprintf("completion_%d.gpkg", year)),
   conservative = conservative, island_assessments = island_file,
   land_extension = if (file.exists(extension)) extension else NA_character_,
   local_review = if (file.exists(local_review)) local_review else NA_character_,
   land_comparison = if (file.exists(comparison)) comparison else NA_character_,
-  qa = file.path(out, "profile_qa.csv"), review_report = "2014_review.html", generated_utc = generated)
+  qa = file.path(out, "profile_qa.csv"), review_report = report_name, generated_utc = generated)
+if (year == 2010L) {
+  profile_decisions <- file.path(out, paste0(profiles, "_final_decisions.gpkg"))
+  manifest$profile_decisions <- ifelse(file.exists(profile_decisions), profile_decisions, NA_character_)
+  manifest$indexed_historical_evidence <- if (file.exists(historical_evidence)) historical_evidence else NA_character_
+}
 readr::write_csv(qa_summary, file.path(out, "profile_qa.csv"))
 readr::write_csv(manifest, file.path(stage, "candidate_manifest.csv"))
 input <- review_map_inputs(stage, map_profiles, "candidate_manifest.csv")
@@ -58,7 +78,7 @@ geo <- stats::setNames(lapply(map_profiles, function(profile) read_review_map(in
 votes_file <- file.path(base, "evidence/final_result_units.csv")
 votes <- read_workflow_csv(votes_file, col_types = readr::cols(district_code = readr::col_character())) |>
   dplyr::filter(ballot == "RD", ordinary)
-stopifnot(!anyDuplicated(votes$district_code), nrow(votes) == election_2014$expected_districts,
+stopifnot(!anyDuplicated(votes$district_code), nrow(votes) == cfg$expected_districts,
   all(is.finite(votes$valid_votes) & votes$valid_votes > 0),
   all(is.finite(votes$s_votes) & votes$s_votes >= 0 & votes$s_votes <= votes$valid_votes))
 share <- stats::setNames(100 * votes$s_votes / votes$valid_votes, votes$district_code)
@@ -66,6 +86,13 @@ islands <- read_workflow_layer(island_file, "previous_island_assessments")
 markers <- islands[match(c("BLA-JUNGFRUN", "GOTSKA-SANDON"), islands$case_id), ]
 markers$label <- c("Blå Jungfrun", "Gotska Sandön")
 pin <- suppressWarnings(sf::st_point_on_surface(markers))
+if (year == 2010L) {
+  detailed <- sf::st_intersects(pin, geo$map_detailed)
+  national <- sf::st_intersects(pin[2L, ], geo$map_national)
+  stopifnot(all(lengths(detailed) == 1L), lengths(national) == 1L,
+    identical(geo$map_detailed$Valdistriktskod[unlist(detailed)], markers$assigned_2010),
+    identical(geo$map_national$Valdistriktskod[unlist(national)], markers$assigned_2010[2L]))
+}
 
 palette <- c("#fff6e3", "#fbd89b", "#f6ab64", "#e77447", "#c63b37", "#851944")
 labels <- c("< 15 %", "15–<25 %", "25–<35 %", "35–<45 %", "45–<55 %", "≥ 55 %")
@@ -106,7 +133,7 @@ figure <- function(title, profile, column = NULL, code = NULL, km = 10L, marker 
     graphics::text(x0 + km * 500, y0, paste(km, "km"), pos = 3, cex = .8)
   }, finally = grDevices::dev.off())
   paste0("<figure><h2>", escape(title), "</h2><img alt='", escape(title),
-    ", Socialdemokraternas röstandel i riksdagsvalet 2014' src='data:image/png;base64,",
+    ", Socialdemokraternas röstandel i riksdagsvalet ", year, "' src='data:image/png;base64,",
     base64enc::base64encode(img), "'><figcaption>", profile, "</figcaption></figure>")
 }
 legend <- paste0("<ul class='legend'>", paste0("<li><i style='background:", palette, "'></i>",
@@ -115,9 +142,24 @@ land_text <- if (file.exists(comparison)) {
   land <- read_workflow_csv(comparison)
   fmt <- function(side) formatC(land$area_m2[land$comparison == "analytical_between_years" & land$side == side] / 1e6,
     format = "f", digits = 3, decimal.mark = ",")
-  paste0("<p>På den gemensamma vattenmasken har 2014 ", fmt("first_only"),
-    " km² land som 2018 saknar. I den andra riktningen är skillnaden ", fmt("second_only"), " km².</p>")
-} else "<p>Landtäckningskontrollen mot 2018 pågår.</p>"
+  paste0("<p>På den gemensamma vattenmasken har ", year, " ", fmt("first_only"),
+    " km² land som ", ref_year, " saknar. I den andra riktningen är skillnaden ", fmt("second_only"), " km².</p>")
+} else paste0("<p>Landtäckningskontrollen mot ", ref_year, " pågår.</p>")
+if (year == 2010L) {
+  restored <- sum(!is.na(islands$assigned_2010))
+  withheld <- sum(is.na(islands$assigned_2010) & islands$source_share < .99)
+  land_text <- paste0(land_text, "<p>", restored,
+    " tidigare identifierade landkomponenter har återförts med dokumenterade tilldelningar i klass D. ",
+    withheld, " fall i den tidigare inventeringen har kvarstående osäkerhet om utbredning eller tillhörighet.</p>")
+  if (file.exists(assessments) && file.exists(historical_evidence)) {
+    pending <- read_workflow_csv(assessments)
+    land_text <- paste0(land_text, "<p>Komponentkontrollen mot ", ref_year, " lämnar ",
+      nrow(pending), " friliggande granskningsfall om ",
+      formatC(sum(pending$ref_area_m2) / 1e6, format = "f", digits = 3, decimal.mark = ","),
+      " km². Se <a href='evidence/indexed_component_historical_evidence.csv'>",
+      "jämförelsen med valårets administrativa lager och de möjliga distriktsägarna</a>.</p>")
+  }
+}
 format_m2 <- function(x) formatC(x, format = "f", digits = 3, decimal.mark = ",")
 qa_text <- paste0("<ul>", paste0("<li>", escape(qa_summary$profile), " · ",
   dplyr::case_when(is.na(qa_summary$overall_geometry_pass) ~ "teknisk kontroll pågår",
@@ -139,15 +181,16 @@ if (isFALSE(analytical$qgis_exact_edges)) {
     format_m2(analytical$excess_core_m2), " m² överskjutande kärnyta.</p>")
 }
 vote_source <- read_workflow_csv(file.path(base, "evidence/election_input_checksums.csv"))
-rd_source <- vote_source[vote_source$file == "2014_riksdagsval_per_valdistrikt.skv", ]
+vote_input <- if (year == 2010L) "slutresultat.zip" else "2014_riksdagsval_per_valdistrikt.skv"
+rd_source <- vote_source[vote_source$file == vote_input, ]
 stopifnot(nrow(rd_source) == 1L)
 html <- paste0("<!doctype html><html lang='sv'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>",
-  "<title>Valgeografi 2014</title><style>body{margin:0;background:#f7f6f1;color:#182631;font:16px/1.5 system-ui}",
+  "<title>Valgeografi ", year, "</title><style>body{margin:0;background:#f7f6f1;color:#182631;font:16px/1.5 system-ui}",
   "main{max-width:1180px;margin:auto;padding:2rem}figure{margin:1rem 0}img{width:100%;height:auto;max-height:900px;object-fit:contain;object-position:left}",
   ".legend{display:flex;flex-wrap:wrap;gap:1rem;padding:0;list-style:none}i{display:inline-block;width:1em;height:1em;",
   "margin-right:.4em;vertical-align:middle;border:1px solid #735b52}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #d5dad9}",
   "code{overflow-wrap:anywhere}.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:1rem}</style>",
-  "<main data-candidate-manifest-sha256='", input$manifest_sha256, "'><h1>Valgeografi 2014</h1>",
+  "<main data-candidate-manifest-sha256='", input$manifest_sha256, "'><h1>Valgeografi ", year, "</h1>",
   "<p>Kandidat ", escape(version), " · Genererad ", escape(generated), " · ",
   if (technical_pass && coverage_reviewed) "Inväntar godkännande" else "Granskningsunderlag med öppna kontroller",
   "</p><p>Socialdemokraternas andel av giltiga röster per ordinarie valdistrikt i riksdagsvalet. ",
@@ -164,4 +207,4 @@ html <- paste0("<!doctype html><html lang='sv'><meta charset='utf-8'><meta name=
   "<h2>Valresultat</h2><p>", escape(rd_source$file), " · SHA-256 <code>", rd_source$sha256,
   "</code>. Kontrollerad valresultattabell <code>", escape(votes_file), "</code> · SHA-256 <code>",
   geo_sha256(votes_file), "</code>. <a href='", escape(rd_source$source_url), "'>Valmyndigheten</a></p></main></html>")
-writeLines(enc2utf8(html), file.path(stage, "2014_review.html"), useBytes = TRUE)
+writeLines(enc2utf8(html), file.path(stage, report_name), useBytes = TRUE)

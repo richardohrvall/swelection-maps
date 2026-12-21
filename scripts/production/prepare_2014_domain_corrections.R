@@ -3,6 +3,10 @@ source("config/election_2014.R", encoding = "UTF-8")
 source_workflow_modules(c("geography_candidates", "geography_diagnostics", "topology_repair",
   "coverage_reconstruction", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
+if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
+run <- historical_election_args(args)
+args <- run$args
+cfg <- run$config
 stopifnot(length(args) == 2L)
 out <- file.path(args[2L], "evidence")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
@@ -12,7 +16,7 @@ old <- file.path(args[1L], "evidence")
 residual <- read(file.path(old, "full_domain_residual.gpkg"), "residual_with_core")
 contacts <- csv(file.path(old, "full_domain_residual_contacts.csv"),
   col_types = readr::cols(district_code = readr::col_character()))
-gaps <- read(file.path(election_2014$staging, "evidence/uncertainty_2014.gpkg"), "enclosed_source_voids")
+gaps <- read(file.path(cfg$staging, "evidence", sprintf("uncertainty_%d.gpkg", cfg$year)), "enclosed_source_voids")
 profiles <- paste(c("analysis_full", "analysis_land", cartographic_settings()$profile), collapse = "|")
 decisions <- lapply(seq_len(nrow(residual)), function(i) {
   case <- residual[i, ]
@@ -24,7 +28,7 @@ decisions <- lapply(seq_len(nrow(residual)), function(i) {
   if (case$side == "missing") {
     touching <- touching[order(-touching$shared_m), ]
     stopifnot(gap$inferred_inclusion, case$mapped_water_m2 <= 1e-8, nrow(touching) >= 2L,
-      diff(touching$shared_m[2:1]) > election_2014$source_grid_m)
+      diff(touching$shared_m[2:1]) > cfg$source_grid_m)
     owner <- touching$district_code[1L]
     operation <- "add"
     rule <- "Longest exact shared boundary on a residual of the original intended dry void"
@@ -39,7 +43,7 @@ decisions <- lapply(seq_len(nrow(residual)), function(i) {
   }
   sf::st_sf(case_id = paste(case$id, owner, sep = "-"), operation = operation, district_code = owner,
     from_code = NA_character_, profiles = profiles, evidence_class = "D", rule = rule, alternatives = alternate,
-    source = paste(source_gap, "independent domain overlay and the written 2014 district contacts"),
+    source = paste(source_gap, "independent domain overlay and written", cfg$year, "district contacts"),
     candidate_contacts = paste(sprintf("%s %.6f m", touching$district_code, touching$shared_m), collapse = "|"),
     geometry = rep(foot, length(owner)))
 })

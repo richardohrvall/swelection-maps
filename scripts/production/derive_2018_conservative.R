@@ -6,14 +6,15 @@ if (!any(startsWith(args, "--year="))) args <- c("--year=2018", args)
 run <- historical_election_args(args)
 args <- run$args
 year <- run$config$year
-stopifnot((year == 2018L && length(args) %in% c(1L, 3L)) || (year == 2014L && length(args) %in% c(1L, 2L)))
+stopifnot((year == 2018L && length(args) %in% c(1L, 3L)) ||
+  (year %in% c(2010L, 2014L) && length(args) %in% c(1L, 2L)))
 stage <- args[1L]
 revised <- length(args) == 3L
-extension <- year == 2014L && length(args) == 2L
+extension <- year <= 2014L && length(args) == 2L
 evidence <- file.path(stage, "evidence")
 dest <- file.path(evidence, sprintf("conservative_%d.gpkg", year))
 stopifnot(!file.exists(dest))
-completion <- if (revised) args[2L] else if (year == 2014L) stage else NULL
+completion <- if (revised) args[2L] else if (year <= 2014L) stage else NULL
 log_path <- if (is.null(completion)) file.path(evidence, sprintf("uncertainty_%d.gpkg", year)) else
   file.path(completion, "evidence", sprintf("completion_%d.gpkg", year))
 face_path <- if (is.null(completion)) file.path(stage, "checkpoints/assigned_faces.rds") else
@@ -25,6 +26,7 @@ if (extension) {
   unknown <- read_workflow_layer(prior, "territory_treated_as_unknown")
   decision_file <- file.path(evidence, "local_review_decisions.gpkg")
   if (!file.exists(decision_file)) decision_file <- file.path(evidence, "land_extension_decisions.gpkg")
+  if (!file.exists(decision_file)) decision_file <- file.path(evidence, "domain_correction_decisions.gpkg")
   decisions <- read_workflow_layer(decision_file, "review_decisions")
   changes <- read_workflow_layer(file.path(evidence, "analysis_full_actual_amendments.gpkg"), "actual_amendments")
   added <- changes[changes$operation == "add" & changes$changed_area_m2 > 0, ]

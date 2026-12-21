@@ -5,7 +5,8 @@ args <- commandArgs(trailingOnly = TRUE)
 own_year <- if (length(args) == 4L) args[4L] else "2018"
 stopifnot(length(args) %in% c(3L, 4L),
   (own_year == "2018" && args[3L] %in% c("2022", "2026")) ||
-    (own_year == "2014" && args[3L] == "2018"))
+    (own_year == "2014" && args[3L] == "2018") ||
+    (own_year == "2010" && args[3L] == "2014"))
 stage <- args[1L]
 review <- args[2L]
 year <- args[3L]

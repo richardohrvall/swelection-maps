@@ -1,19 +1,23 @@
 source("R/project_workflow.R", encoding = "UTF-8")
-source("config/election_2014.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction",
   "exclusive_electoral_coverage", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 2L)
+if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
+run <- historical_election_args(args)
+args <- run$args
+cfg <- run$config
+stopifnot(length(args) == 2L, cfg$year %in% c(2010L, 2014L))
 out <- file.path(args[2L], "evidence")
 read <- read_workflow_layer
 x <- read(file.path(args[2L], "land-before-seams/analysis_land.gpkg"), "analysis_land")
-full <- read(file.path(args[1L], "analysis_full.gpkg"), "analysis_full")
+full <- read(file.path(if (cfg$year == 2010L) args[2L] else args[1L], "analysis_full.gpkg"), "analysis_full")
 stopifnot(same_geography_attributes(full, x))
-flags <- read(file.path(args[1L], "analysis_land_qgis_edges.gpkg"))
+flags <- read(file.path(if (cfg$year == 2010L) file.path(args[2L], "land-before-seams") else args[1L],
+  "analysis_land_qgis_edges.gpkg"))
 edge <- sf::st_geometry(flags[!sf::st_is_empty(flags), ])
 regions <- suppressWarnings(sf::st_cast(sf::st_union(sf::st_buffer(edge, 5)), "POLYGON"))
-stopifnot(length(regions) == 2L)
+stopifnot(length(regions) > 0L, cfg$year != 2014L || length(regions) == 2L)
 windows <- sf::st_sfc(lapply(regions, function(region) {
   box <- sf::st_bbox(region)
   bounds <- c(floor(box[1:2]), ceiling(box[3:4]))
@@ -26,10 +30,10 @@ ledger <- lapply(seq_along(windows), function(i) {
   stopifnot(length(j) >= 2L)
   local <- full[j, ]
   sf::st_geometry(local) <- paired_polygon_overlay(sf::st_geometry(local), rep(w, length(j)))
-  wet <- read_reference_water(election_2014$water, sf::st_bbox(w) + c(-1, -1, 1, 1), analytic = TRUE)
+  wet <- read_reference_water(cfg$water, sf::st_bbox(w) + c(-1, -1, 1, 1), analytic = TRUE)
   wet <- coverage_overlay(sf::st_geometry(wet), w)
   stopifnot(any(geo_area(wet) > 0))
-  kept <- clip_lake_coverage(local, wet, election_2014$lake_grid_m)$geometry
+  kept <- clip_lake_coverage(local, wet, cfg$lake_grid_m)$geometry
   inside <- sf::st_geometry(kept)
   outside <- paired_polygon_overlay(g[j], rep(w, length(j)), "difference")
   stitched <- do.call(c, lapply(seq_along(j), function(k) {

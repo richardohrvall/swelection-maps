@@ -3,6 +3,7 @@ source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2022.R", encoding = "UTF-8")
 source("config/election_2018.R", encoding = "UTF-8")
 source("config/election_2014.R", encoding = "UTF-8")
+source("config/election_2010.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics", "geography_candidates",
   "coverage_reconstruction", "exclusive_electoral_coverage", "cartographic_profiles"))
 
@@ -44,7 +45,7 @@ if (dir.exists(election_2022$release)) {
   cat(nrow(support), "2022 release evidence checksums and", nrow(original), "2022 source checksums verified.\n")
 }
 
-for (cfg in list(election_2018, election_2014)) {
+for (cfg in list(election_2018, election_2014, election_2010)) {
   release <- cfg$release
   if (!dir.exists(release)) next
   actual <- read_workflow_csv(file.path(release, "release_manifest.csv"))

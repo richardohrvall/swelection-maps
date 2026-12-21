@@ -2,11 +2,11 @@
 
 ## Processing and research priorities
 
-1. **General elections, 2002–2026.** Preserve the approved 2026, 2022
-   2018 and 2014 v1 releases and their evidence. The 2018 and 2014
+1. **General elections, 2002–2026.** Preserve the approved 2026, 2022,
+   2018, 2014 and 2010 v1 releases and their evidence. The historical
    releases retain case-level land-review evidence for later
-   harmonisation. Use the approved 2014 release as the primary
-   land-coverage reference for the 2010 candidate.
+   harmonisation. Use the approved 2010 release as the primary
+   land-coverage reference for the 2006 candidate.
    Check date, geographic scope, CRS and character
    identifiers against the official district lists and results for each
    event. Derive higher levels from validated coverage and verified
@@ -19,7 +19,8 @@
    [2026 release specification](production_electoral_geography.md) ·
    [2022 production release](production_2022.md) ·
    [2018 production release](production_2018.md) ·
-   [2014 production release](production_2014.md) · [Open questions](open_questions.md)
+   [2014 production release](production_2014.md) ·
+   [2010 production release](production_2010.md) · [Open questions](open_questions.md)
 2. **Aggregated election geographies.** After completing the ordinary
    elections from 2002 through 2026, derive geometries for municipalities,
    counties, municipal constituencies, regional constituencies and

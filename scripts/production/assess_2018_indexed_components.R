@@ -1,6 +1,7 @@
 source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2018.R", encoding = "UTF-8")
 source("config/election_2022.R", encoding = "UTF-8")
+source("config/election_2014.R", encoding = "UTF-8")
 source_workflow_modules(c("valdistrikt_2026", "reference_water", "geography_diagnostics",
   "geography_candidates", "topology_repair", "coverage_reconstruction",
   "production_electoral_coverage", "cartographic_profiles"))
@@ -9,16 +10,17 @@ if (!any(startsWith(args, "--year="))) args <- c("--year=2018", args)
 run <- historical_election_args(args)
 args <- run$args
 config <- run$config
-stopifnot(length(args) == 2L, config$year %in% c(2014L, 2018L))
-reference <- if (config$year == 2014L) election_2018 else election_2022
-pairs <- if (config$year == 2014L) "2014_2018" else c("2018_2022", "2018_2026")
+stopifnot(length(args) == 2L, config$year %in% c(2010L, 2014L, 2018L))
+reference <- switch(as.character(config$year), `2010` = election_2014, `2014` = election_2018, `2018` = election_2022)
+pairs <- if (config$year < 2018L) paste(config$year, reference$year, sep = "_") else c("2018_2022", "2018_2026")
 out <- file.path(args[2L], "evidence")
 read <- read_workflow_layer
-prior_dir <- if (config$year == 2014L) file.path(args[1L], "evidence") else out
+prior_dir <- if (config$year <= 2014L) file.path(args[1L], "evidence") else out
 if (file.exists(file.path(out, sprintf("island_assessments_%d.gpkg", config$year)))) prior_dir <- out
 prior <- read(file.path(prior_dir, sprintf("island_assessments_%d.gpkg", config$year)), "previous_island_assessments")
 archived <- read(official_stage_file(args[1L], config), "analysis")
-later_archive <- read(official_stage_file(reference$staging, reference), "analysis")
+later_archive <- read(if (config$year == 2010L) file.path(reference$release, "evidence/official_2014.gpkg") else
+  official_stage_file(reference$staging, reference), "analysis")
 own_source <- sprintf("source_%d_m2", config$year)
 next_source <- sprintf("source_%d_m2", reference$year)
 covered_area <- function(g, x, hits) {

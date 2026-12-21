@@ -8,7 +8,7 @@ args <- run$args
 stopifnot(length(args) %in% c(2L, 3L))
 out <- args[1L]
 profile <- args[2L]
-only <- if (length(args) == 3L) args[3L] else NULL
+only <- if (length(args) == 3L) strsplit(args[3L], ",", fixed = TRUE)[[1L]] else NULL
 settings <- cartographic_settings()
 source_comparison <- startsWith(profile, "official_land_")
 analytics <- profile == "analysis_land" || source_comparison
@@ -38,7 +38,7 @@ dir.create(candidate_dir, recursive = TRUE, showWarnings = FALSE)
 dest <- file.path(candidate_dir, paste0(profile, if (source_comparison) ".rds" else ".gpkg"))
 stopifnot(!file.exists(dest))
 by_county <- split(seq_len(nrow(x)), x$Länskod)
-stopifnot(is.null(only) || only %in% names(by_county))
+stopifnot(is.null(only) || all(only %in% names(by_county)))
 staged <- intersect(names(by_county), if (is.null(only)) names(by_county) else only)
 for (county in staged) {
   i <- by_county[[county]]
