@@ -2,10 +2,10 @@ source("R/project_workflow.R", encoding = "UTF-8")
 source_workflow_modules(c("reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "coverage_reconstruction", "land_coverage_audit"))
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) %in% c(3L, 4L), args[3L] %in% c("2014", "2018", "2022", "2026"))
+stopifnot(length(args) %in% c(3L, 4L), args[3L] %in% c("2010", "2014", "2018", "2022", "2026"))
 base <- args[1L]
 stage <- args[2L]
-pair <- switch(args[3L], `2014` = "2010_2014", `2018` = "2014_2018", paste0("2018_", args[3L]))
+pair <- switch(args[3L], `2010` = "2006_2010", `2014` = "2010_2014", `2018` = "2014_2018", paste0("2018_", args[3L]))
 prior <- file.path(if (length(args) == 4L) args[4L] else base, "land-review", pair)
 out <- file.path(stage, "land-review", pair)
 dir.create(out, recursive = TRUE, showWarnings = FALSE)

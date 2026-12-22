@@ -40,7 +40,9 @@ metrics <- dplyr::bind_rows(lapply(changed, function(i) {
 qa <- read_workflow_csv(file.path(before, "evidence", paste0(profile, "_acceptance_qa.csv")))
 pre_exact <- qa$qgis_exact_edges
 qgis <- jsonlite::fromJSON(file.path(after, paste0(profile, "_qgis.json")))
-districts <- district_qa(x, "2014 locally reviewed profile", expected_n = nrow(baseline))
+year <- unique(substr(x$event_id, 1L, 4L))
+stopifnot(length(year) == 1L)
+districts <- district_qa(x, paste(year, "locally reviewed profile"), expected_n = nrow(baseline))
 for (column in names(districts)) qa[[column]] <- districts[[column]]
 qa$qgis_exact_edges <- isTRUE(qgis$results$IS_VALID)
 if (!land_review) {

@@ -1,6 +1,7 @@
 source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2014.R", encoding = "UTF-8")
 source("config/election_2018.R", encoding = "UTF-8")
+source("config/election_2010.R", encoding = "UTF-8")
 source_workflow_modules(c("reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "coverage_reconstruction", "longitudinal_geography"))
 args <- commandArgs(trailingOnly = TRUE)
@@ -8,13 +9,13 @@ if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
 run <- historical_election_args(args)
 args <- run$args
 cfg <- run$config
-ref <- if (cfg$year == 2010L) election_2014 else election_2018
+ref <- switch(as.character(cfg$year), `2006` = election_2010, `2010` = election_2014, `2014` = election_2018)
 stopifnot(length(args) == 1L)
-stopifnot(cfg$year %in% c(2010L, 2014L))
+stopifnot(cfg$year %in% c(2006L, 2010L, 2014L))
 pair <- paste(cfg$year, ref$year, sep = "_")
 out <- file.path(args[1L], "evidence")
 old <- read_workflow_layer(official_stage_file(args[1L], cfg), "analysis")
-ref_path <- if (cfg$year == 2010L) file.path(ref$release, "evidence/official_2014.gpkg") else
+ref_path <- if (cfg$year <= 2010L) file.path(ref$release, "evidence", sprintf("official_%d.gpkg", ref$year)) else
   official_stage_file(ref$staging, ref)
 ref_proof <- read_workflow_csv(file.path(ref$release, "evidence/source_checkpoint.csv"))
 stopifnot(geo_sha256(ref_path) == ref_proof$sha256)

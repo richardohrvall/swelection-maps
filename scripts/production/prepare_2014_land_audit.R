@@ -1,6 +1,7 @@
 source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2014.R", encoding = "UTF-8")
 source("config/election_2018.R", encoding = "UTF-8")
+source("config/election_2010.R", encoding = "UTF-8")
 source_workflow_modules("reference_water")
 args <- commandArgs(trailingOnly = TRUE)
 if (!any(startsWith(args, "--year="))) args <- c("--year=2014", args)
@@ -8,9 +9,9 @@ run <- historical_election_args(args)
 args <- run$args
 cfg <- run$config
 stopifnot(length(args) == 2L)
-ref <- if (cfg$year == 2010L) election_2014 else election_2018
-reference_proof <- if (cfg$year == 2010L) "2014_2018" else "2018_2022"
-stopifnot(cfg$year %in% c(2010L, 2014L))
+ref <- switch(as.character(cfg$year), `2006` = election_2010, `2010` = election_2014, `2014` = election_2018)
+stopifnot(cfg$year %in% c(2006L, 2010L, 2014L))
+reference_proof <- paste(ref$year, ref$year + 4L, sep = "_")
 pair <- paste(cfg$year, ref$year, sep = "_")
 out <- file.path(args[2L], "land-review", pair)
 dir.create(out, recursive = TRUE, showWarnings = FALSE)

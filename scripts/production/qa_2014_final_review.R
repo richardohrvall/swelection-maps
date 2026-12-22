@@ -25,21 +25,21 @@ old <- sf::st_geometry(prior)
 changed <- which(!vapply(seq_along(g), function(i) identical(g[[i]], old[[i]]), logical(1L)))
 decisions_file <- file.path(out, paste0(profile, "_final_decisions.gpkg"))
 if (!file.exists(decisions_file)) {
-  decisions_file <- file.path(out, if (cfg$year == 2010L) "domain_correction_decisions.gpkg" else "local_review_decisions.gpkg")
+  decisions_file <- file.path(out, if (cfg$year <= 2010L) "domain_correction_decisions.gpkg" else "local_review_decisions.gpkg")
 }
 decisions <- read(decisions_file, "review_decisions")
 decisions <- decisions[vapply(strsplit(decisions$profiles, "|", fixed = TRUE),
   function(active) profile %in% active, logical(1L)), ]
 code <- x$Valdistriktskod
 planned <- decisions$district_code
-seam_file <- file.path(out, "analysis_land_seam_corrections.csv")
-if (profile == "analysis_land" && file.exists(seam_file)) {
+seam_file <- file.path(out, paste0(profile, "_seam_corrections.csv"))
+if (file.exists(seam_file)) {
   seams <- csv(seam_file,
     col_types = readr::cols(district_code = readr::col_character()))
   planned <- union(planned, seams$district_code)
 }
 numeric_file <- file.path(out, paste0(profile, "_numerical_edits.csv"))
-if (cfg$year == 2010L && file.exists(numeric_file)) {
+if (cfg$year <= 2010L && file.exists(numeric_file)) {
   edits <- csv(numeric_file, col_types = readr::cols(district_code = readr::col_character()))
   planned <- union(planned, edits$district_code)
 }
@@ -110,7 +110,7 @@ if (profile == "analysis_full") {
   original <- dplyr::bind_rows(lapply(list.files(file.path(first, "checkpoints/domain-qa/analysis_land"),
     full.names = TRUE), csv, col_types = readr::cols(county_code = readr::col_character())))
   domains <- read(file.path(first, "water-base/analysis_land_water_domain.gpkg"), "county_water_domains")
-  if (cfg$year == 2010L) {
+  if (cfg$year <= 2010L) {
     policy <- decisions
   } else {
     earlier <- read(file.path(before, "evidence/land_extension_decisions.gpkg"), "review_decisions")
@@ -154,7 +154,7 @@ if (profile %in% c("analysis_full", "analysis_land")) {
 } else totals <- unlist(qa[area_columns]) + colSums(metrics[area_columns])
 for (column in area_columns) qa[[column]] <- totals[[column]]
 water_summary <- file.path(out, paste0(profile, "_water_review_summary.csv"))
-if (cfg$year == 2010L && file.exists(water_summary)) {
+if (cfg$year <= 2010L && file.exists(water_summary)) {
   qa$unresolved_marine_candidates <- csv(water_summary)$unresolved_water_cases
   water_path <- file.path(out, paste0(profile, "_water_review_decisions.gpkg"))
   if ("recorded_intentional_omissions_m2" %in% names(qa) && file.exists(water_path)) {

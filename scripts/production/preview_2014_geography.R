@@ -10,7 +10,7 @@ cfg <- run$config
 year <- cfg$year
 ref_year <- year + 4L
 stopifnot(length(args) == 2L)
-stopifnot(year %in% c(2010L, 2014L))
+stopifnot(year %in% c(2006L, 2010L, 2014L))
 base <- args[1L]
 stage <- args[2L]
 out <- file.path(stage, "evidence")
@@ -38,7 +38,7 @@ components <- file.path(dirname(comparison), "indexed_component_screen.csv")
 assessments <- file.path(out, "indexed_missing_component_assessments.csv")
 historical_evidence <- file.path(out, "indexed_component_historical_evidence.csv")
 coverage_reviewed <- all(file.exists(c(comparison, components, assessments))) &&
-  (year != 2010L || file.exists(historical_evidence))
+  (year > 2010L || file.exists(historical_evidence))
 technical_pass <- all(available) && all(qa_summary$overall_geometry_pass %in% TRUE)
 review1 <- file.path(base, "review-r1", "evidence")
 island_name <- sprintf("island_assessments_%d.gpkg", year)
@@ -49,8 +49,11 @@ conservative <- file.path(out, conservative_name)
 if (!file.exists(conservative)) conservative <- file.path(review1, conservative_name)
 extension <- file.path(out, "land_extension_decisions.gpkg")
 local_review <- file.path(out, "local_review_decisions.gpkg")
-if (year == 2010L && !file.exists(local_review)) {
+if (year <= 2010L && !file.exists(local_review)) {
   local_review <- file.path(out, "domain_correction_decisions.gpkg")
+}
+if (year == 2006L && !file.exists(local_review)) {
+  local_review <- file.path(base, "review-r2/evidence/domain_correction_decisions.gpkg")
 }
 manifest <- data.frame(year = year, event_date = cfg$event_date,
   release_version = version, profile = profiles, file = files, layer = profiles,
@@ -66,8 +69,12 @@ manifest <- data.frame(year = year, event_date = cfg$event_date,
   local_review = if (file.exists(local_review)) local_review else NA_character_,
   land_comparison = if (file.exists(comparison)) comparison else NA_character_,
   qa = file.path(out, "profile_qa.csv"), review_report = report_name, generated_utc = generated)
-if (year == 2010L) {
+if (year <= 2010L) {
   profile_decisions <- file.path(out, paste0(profiles, "_final_decisions.gpkg"))
+  if (year == 2006L) {
+    inherited <- file.path(base, "review-r2/evidence", basename(profile_decisions))
+    profile_decisions <- ifelse(file.exists(profile_decisions), profile_decisions, inherited)
+  }
   manifest$profile_decisions <- ifelse(file.exists(profile_decisions), profile_decisions, NA_character_)
   manifest$indexed_historical_evidence <- if (file.exists(historical_evidence)) historical_evidence else NA_character_
 }
@@ -86,12 +93,13 @@ islands <- read_workflow_layer(island_file, "previous_island_assessments")
 markers <- islands[match(c("BLA-JUNGFRUN", "GOTSKA-SANDON"), islands$case_id), ]
 markers$label <- c("Blå Jungfrun", "Gotska Sandön")
 pin <- suppressWarnings(sf::st_point_on_surface(markers))
-if (year == 2010L) {
+if (year <= 2010L) {
+  target <- dplyr::coalesce(markers[[paste0("assigned_", year)]], markers[[paste0("closest_", year)]])
   detailed <- sf::st_intersects(pin, geo$map_detailed)
   national <- sf::st_intersects(pin[2L, ], geo$map_national)
   stopifnot(all(lengths(detailed) == 1L), lengths(national) == 1L,
-    identical(geo$map_detailed$Valdistriktskod[unlist(detailed)], markers$assigned_2010),
-    identical(geo$map_national$Valdistriktskod[unlist(national)], markers$assigned_2010[2L]))
+    identical(geo$map_detailed$Valdistriktskod[unlist(detailed)], target),
+    identical(geo$map_national$Valdistriktskod[unlist(national)], target[2L]))
 }
 
 palette <- c("#fff6e3", "#fbd89b", "#f6ab64", "#e77447", "#c63b37", "#851944")
@@ -145,12 +153,19 @@ land_text <- if (file.exists(comparison)) {
   paste0("<p>På den gemensamma vattenmasken har ", year, " ", fmt("first_only"),
     " km² land som ", ref_year, " saknar. I den andra riktningen är skillnaden ", fmt("second_only"), " km².</p>")
 } else paste0("<p>Landtäckningskontrollen mot ", ref_year, " pågår.</p>")
-if (year == 2010L) {
-  restored <- sum(!is.na(islands$assigned_2010))
-  withheld <- sum(is.na(islands$assigned_2010) & islands$source_share < .99)
+if (year <= 2010L) {
+  assigned <- islands[[paste0("assigned_", year)]]
+  restored <- sum(!is.na(assigned))
+  withheld <- sum(is.na(assigned) & islands$source_share < .99)
   land_text <- paste0(land_text, "<p>", restored,
     " tidigare identifierade landkomponenter har återförts med dokumenterade tilldelningar i klass D. ",
     withheld, " fall i den tidigare inventeringen har kvarstående osäkerhet om utbredning eller tillhörighet.</p>")
+  if (year == 2006L && file.exists(extension)) {
+    land_text <- paste0(land_text,
+      "<p>Tre delar vid Bålsön har dessutom återförts till Rogsta i klass D. ",
+      "Den arkiverade 2009-geometrin täcker delarna och den uppmätta överlappningen ger stöd för tilldelningen. ",
+      "Se <a href='evidence/detached_island_evidence.csv'>ytor och geografiskt stöd</a>.</p>")
+  }
   if (file.exists(assessments) && file.exists(historical_evidence)) {
     pending <- read_workflow_csv(assessments)
     land_text <- paste0(land_text, "<p>Komponentkontrollen mot ", ref_year, " lämnar ",
@@ -180,10 +195,23 @@ if (isFALSE(analytical$qgis_exact_edges)) {
     format_m2(analytical$missing_core_m2), " m² saknad kärnyta samt ",
     format_m2(analytical$excess_core_m2), " m² överskjutande kärnyta.</p>")
 }
-vote_source <- read_workflow_csv(file.path(base, "evidence/election_input_checksums.csv"))
-vote_input <- if (year == 2010L) "slutresultat.zip" else "2014_riksdagsval_per_valdistrikt.skv"
-rd_source <- vote_source[vote_source$file == vote_input, ]
-stopifnot(nrow(rd_source) == 1L)
+vote_proof <- file.path(base, "evidence/election_input_checksums.csv")
+vote_source <- read_workflow_csv(vote_proof)
+if (year == 2006L) {
+  rd_source <- vote_source[grepl("^slutresultat_[0-9]{4}R[.]xml$", vote_source$file), ]
+  stopifnot(nrow(rd_source) == 290L)
+  vote_label <- paste("290 slutliga XML-filer för riksdagsvalet, se", vote_proof)
+  vote_sha <- geo_sha256(vote_proof)
+} else {
+  vote_input <- if (year == 2010L) "slutresultat.zip" else "2014_riksdagsval_per_valdistrikt.skv"
+  rd_source <- vote_source[vote_source$file == vote_input, ]
+  stopifnot(nrow(rd_source) == 1L)
+  vote_label <- rd_source$file
+  vote_sha <- rd_source$sha256
+}
+island_note <- if (year == 2006L) {
+  "Blå Jungfrun finns i källgeometrin. Gotska Sandön är återförd genom en dokumenterad klass D-tilldelning."
+} else "Blå Jungfrun och Gotska Sandön är utmärkta där de ingår som dokumenterade klass D-tilldelningar."
 html <- paste0("<!doctype html><html lang='sv'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>",
   "<title>Valgeografi ", year, "</title><style>body{margin:0;background:#f7f6f1;color:#182631;font:16px/1.5 system-ui}",
   "main{max-width:1180px;margin:auto;padding:2rem}figure{margin:1rem 0}img{width:100%;height:auto;max-height:900px;object-fit:contain;object-position:left}",
@@ -195,7 +223,7 @@ html <- paste0("<!doctype html><html lang='sv'><meta charset='utf-8'><meta name=
   if (technical_pass && coverage_reviewed) "Inväntar godkännande" else "Granskningsunderlag med öppna kontroller",
   "</p><p>Socialdemokraternas andel av giltiga röster per ordinarie valdistrikt i riksdagsvalet. ",
   "Kartorna visar den bearbetade kandidatgeografin enligt manifestet. ",
-  "Blå Jungfrun och Gotska Sandön är utmärkta där de ingår som dokumenterade klass D-tilldelningar.</p>",
+  island_note, "</p>",
   legend, land_text,
   "<div class='figures'>", figure("Riket", "map_national", km = 200L, marker = 2L),
   figure("Södermanlands län", "map_regional", "Länskod", "04", 20L),
@@ -204,7 +232,7 @@ html <- paste0("<!doctype html><html lang='sv'><meta charset='utf-8'><meta name=
   "<h2>Teknisk kontroll</h2>", qa_text, "<h2>Kartornas geografifiler</h2>",
   review_map_file_table(list(input), list(version)),
   "<p>Kandidatmanifestets SHA-256 <code>", input$manifest_sha256, "</code></p>",
-  "<h2>Valresultat</h2><p>", escape(rd_source$file), " · SHA-256 <code>", rd_source$sha256,
+  "<h2>Valresultat</h2><p>", escape(vote_label), " · SHA-256 <code>", vote_sha,
   "</code>. Kontrollerad valresultattabell <code>", escape(votes_file), "</code> · SHA-256 <code>",
-  geo_sha256(votes_file), "</code>. <a href='", escape(rd_source$source_url), "'>Valmyndigheten</a></p></main></html>")
+  geo_sha256(votes_file), "</code>. <a href='", escape(unique(rd_source$source_url)), "'>Valmyndigheten</a></p></main></html>")
 writeLines(enc2utf8(html), file.path(stage, report_name), useBytes = TRUE)

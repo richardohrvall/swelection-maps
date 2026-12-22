@@ -1,6 +1,7 @@
 source("R/project_workflow.R", encoding = "UTF-8")
 source("config/election_2018.R", encoding = "UTF-8")
 source("config/election_2014.R", encoding = "UTF-8")
+source("config/election_2010.R", encoding = "UTF-8")
 source_workflow_modules(c("reference_water", "geography_diagnostics", "geography_candidates",
   "topology_repair", "coverage_reconstruction", "production_electoral_coverage", "cartographic_profiles"))
 args <- commandArgs(trailingOnly = TRUE)
@@ -9,14 +10,16 @@ run <- historical_election_args(args)
 args <- run$args
 year <- run$config$year
 stopifnot(length(args) == 3L, args[3L] %in% c("analysis_land", cartographic_settings()$profile))
-stopifnot(year %in% c(2010L, 2014L))
+stopifnot(year %in% c(2006L, 2010L, 2014L))
 profile <- args[3L]
 out <- file.path(args[2L], "evidence")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 path <- file.path(args[1L], "evidence", paste0(profile, "_mask_evidence.gpkg"))
-ref <- if (year == 2010L) election_2014 else election_2018
-relative <- if (year == 2010L) file.path("evidence/review-r2", paste0(profile, "_water_review_decisions.gpkg")) else
-  "evidence/review_decisions_final.gpkg"
+ref <- switch(as.character(year), `2006` = election_2010, `2010` = election_2014, `2014` = election_2018)
+relative <- switch(as.character(year),
+  `2006` = file.path("evidence", paste0(profile, "_water_review_decisions.gpkg")),
+  `2010` = file.path("evidence/review-r2", paste0(profile, "_water_review_decisions.gpkg")),
+  "evidence/review_decisions_final.gpkg")
 approved <- file.path(ref$release, relative)
 support <- read_workflow_csv(file.path(ref$release, "evidence_checksums.csv"))
 support <- support[support$path == relative, ]
@@ -43,7 +46,7 @@ matches <- dplyr::bind_rows(lapply(seq_along(g), function(i) {
 }))
 write <- function(x, suffix) readr::write_csv(x, file.path(out, paste0(profile, "_", suffix, ".csv")))
 if (!nrow(matches) || !any(matches$same_water_trace)) {
-  stopifnot(year == 2010L)
+  stopifnot(year <= 2010L)
   write(sf::st_drop_geometry(traces), "unresolved_water_traces")
   write(data.frame(reused_water_assessments = 0L, unresolved_water_cases = nrow(traces)),
     "water_review_summary")
@@ -61,7 +64,7 @@ decisions <- sf::st_sf(case_id = sub("^[0-9]{4}-", paste0(year, "-"), selected$c
 dest <- file.path(out, paste0(profile, "_water_review_decisions.gpkg"))
 stopifnot(!file.exists(dest))
 sf::st_write(decisions, dest, "review_decisions", quiet = TRUE)
-if (year == 2010L && nrow(accept) < nrow(traces)) {
+if (year <= 2010L && nrow(accept) < nrow(traces)) {
   write(sf::st_drop_geometry(traces[!seq_len(nrow(traces)) %in% accept$trace, ]), "unresolved_water_traces")
 }
 write(data.frame(reused_water_assessments = nrow(accept), unresolved_water_cases = nrow(traces) - nrow(accept)),

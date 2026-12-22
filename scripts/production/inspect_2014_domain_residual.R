@@ -70,6 +70,7 @@ claims <- function(model, codes) {
 }
 official <- read(official_stage_file(args[1L], cfg), "analysis")
 municipal <- read(cfg$municipal_source)
+if (!is.null(cfg$source_epsg)) municipal <- sf::st_transform(municipal, cfg$epsg)
 residual$source_claim_m2 <- claims(official, official$Valdistriktskod)
 municipal_id <- if (is.null(cfg$municipal_code_col)) "KOM" else cfg$municipal_code_col
 residual$election_date_municipality_m2 <- claims(municipal, municipal[[municipal_id]])

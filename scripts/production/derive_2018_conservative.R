@@ -7,7 +7,7 @@ run <- historical_election_args(args)
 args <- run$args
 year <- run$config$year
 stopifnot((year == 2018L && length(args) %in% c(1L, 3L)) ||
-  (year %in% c(2010L, 2014L) && length(args) %in% c(1L, 2L)))
+  (year %in% c(2006L, 2010L, 2014L) && length(args) %in% c(1L, 2L)))
 stage <- args[1L]
 revised <- length(args) == 3L
 extension <- year <= 2014L && length(args) == 2L

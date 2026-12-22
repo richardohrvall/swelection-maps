@@ -85,6 +85,7 @@ prev_path <- if (historic) cfg$municipal_source else
   Sys.glob("data/raw/valmyndigheten/2018/valdistrikt/nationwide/*/alla_valdistrikt.shp")
 stopifnot(length(prev_path) == 1L)
 prev <- read(prev_path)
+if (!is.null(cfg$source_epsg)) prev <- sf::st_transform(prev, cfg$epsg)
 later <- read(cfg$administrative, "kommun")
 stopifnot(sf::st_crs(prev) == sf::st_crs(old), sf::st_crs(later) == sf::st_crs(old))
 districts <- if (historic) prev[[if (is.null(cfg$municipal_code_col)) "KOM" else cfg$municipal_code_col]] else
@@ -107,7 +108,9 @@ if (historic) {
   reference_name <- paste0("election_", next_year)
   source(file.path("config", paste0(reference_name, ".R")), local = reference, encoding = "UTF-8")
   next_config <- reference[[reference_name]]
-  next_source <- read(official_stage_file(next_config$staging, next_config), "analysis")
+  next_path <- if (cfg$year == 2006L) file.path(next_config$release, "evidence/official_2010.gpkg") else
+    official_stage_file(next_config$staging, next_config)
+  next_source <- read(next_path, "analysis")
   query <- which(!nzchar(prior_muni) & nzchar(later_muni))
   next_hits <- sf::st_intersects(sf::st_point_on_surface(cases[query]), next_source)
   next_muni <- municipality(next_hits, next_source$Kommunkod)

@@ -26,8 +26,8 @@ districts or to other small-area geographies such as DeSO.
 - Generated outputs should go in `output/` or `data/processed/`, not in `data/raw/`.
 - Preserve approved outputs by version. The canonical releases are
   `output/production-2026/v1/`, `output/production-2022/v1/`,
-  `output/production-2018/v1/`, `output/production-2014/v1/` and
-  `output/production-2010/v1/`.
+  `output/production-2018/v1/`, `output/production-2014/v1/`,
+  `output/production-2010/v1/` and `output/production-2006/v1/`.
   Take file names and SHA-256 values from each release manifest and
   keep the QA and uncertainty evidence with the release.
   The 2018 release preserves the approved `review-r5` report, the
